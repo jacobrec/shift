@@ -1,0 +1,7 @@
+Level(
+    version: 1,
+    name: "Demo",
+    start_room: "meadow",
+    start_spawn: "start",
+    start_season: Winter,
+)

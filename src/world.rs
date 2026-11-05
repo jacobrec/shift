@@ -1,0 +1,596 @@
+use crate::controller::Controller;
+use crate::player::Player;
+use crate::render::RoomRenderCache;
+use crate::terrain::Terrain;
+use crate::{format_issue, load_tile_overrides, tileset_infos, TextureManager};
+use level_format::{
+    along_edge_len, arrival_rect, exit_edge, load_level, validate_level, Edge, Entity, LevelData,
+    Overrides, Room, Season, TilesetInfo, Trigger,
+};
+use raylib::prelude::Vector2;
+use std::collections::{BTreeSet, HashSet};
+use std::path::PathBuf;
+
+pub const DEFAULT_LEVEL_DIR: &str = "assets/levels/demo";
+
+const FADE_OUT_TIME: f32 = 0.15;
+const FADE_IN_TIME: f32 = 0.3;
+const ARRIVE_WALK_DISTANCE: f32 = 1.5;
+const ARRIVE_MAX_TIME: f32 = 0.5;
+const ARRIVE_RISE_SPEED: f32 = 11.0;
+const DEATH_FLASH_TIME: f32 = 0.4;
+const ROOM_BANNER_TIME: f32 = 2.5;
+const ROOM_BANNER_FADE_IN: f32 = 0.2;
+const ROOM_BANNER_FADE_OUT: f32 = 0.6;
+const EDGE_EPS: f32 = 0.05;
+
+#[derive(Debug, Clone)]
+pub struct StartOptions {
+    pub level_dir: PathBuf,
+    pub room: Option<String>,
+    pub season: Option<Season>,
+    pub at: Option<(f32, f32)>,
+    pub help: bool,
+}
+
+pub const USAGE: &str =
+    "usage: [--level <dir>] [--room <id>] [--season summer|winter] [--at x,y] [--help]";
+
+impl Default for StartOptions {
+    fn default() -> Self {
+        StartOptions {
+            level_dir: PathBuf::from(DEFAULT_LEVEL_DIR),
+            room: None,
+            season: None,
+            at: None,
+            help: false,
+        }
+    }
+}
+
+impl StartOptions {
+    pub fn from_args(args: impl IntoIterator<Item = String>) -> Result<Self, String> {
+        let mut opts = StartOptions::default();
+        let mut it = args.into_iter();
+        while let Some(arg) = it.next() {
+            let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
+            match arg.as_str() {
+                "--level" => opts.level_dir = PathBuf::from(value("--level")?),
+                "--room" => opts.room = Some(value("--room")?),
+                "--season" => {
+                    opts.season = Some(match value("--season")?.to_lowercase().as_str() {
+                        "summer" => Season::Summer,
+                        "winter" => Season::Winter,
+                        other => return Err(format!("--season must be summer or winter, got \"{other}\"")),
+                    })
+                }
+                "--at" => {
+                    let v = value("--at")?;
+                    let parsed = v.split_once(',').and_then(|(x, y)| {
+                        Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
+                    });
+                    opts.at = Some(parsed.ok_or_else(|| format!("--at expects x,y, got \"{v}\""))?);
+                }
+                "--help" | "-h" => opts.help = true,
+                other => return Err(format!("unknown argument \"{other}\"")),
+            }
+        }
+        Ok(opts)
+    }
+
+    pub fn from_env() -> Result<Self, String> {
+        Self::from_args(std::env::args().skip(1))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Checkpoint {
+    pub room: String,
+    pub x: f32,
+    pub y: f32,
+    pub season: Season,
+}
+
+#[derive(Debug, Clone)]
+struct PendingArrival {
+    room: String,
+    x: f32,
+    y: f32,
+    check_x: f32,
+    check_y: f32,
+    arrive_edge: Option<Edge>,
+}
+
+#[derive(Debug, Clone)]
+enum Transition {
+    None,
+    FadeOut { t: f32, pending: PendingArrival },
+    Arriving { t: f32, edge: Option<Edge>, start: Vector2 },
+}
+
+pub struct WorldState {
+    pub player: Player,
+    pub terrain: Terrain,
+    pub ghost_mode: bool,
+
+    pub level: LevelData,
+    pub overrides: Overrides,
+    pub tilesets: Vec<TilesetInfo>,
+    pub room_id: String,
+    pub season: Season,
+    pub checkpoint: Checkpoint,
+    pub collected_carrots: BTreeSet<(String, String)>,
+    pub deaths: u32,
+
+    pub render_cache: Option<RoomRenderCache>,
+    pub render_dirty: bool,
+    pub camera_snap: bool,
+    pub room_banner: Option<(String, f32)>,
+
+    transition: Transition,
+    flash: f32,
+    warned: HashSet<String>,
+}
+
+fn rects_overlap(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
+    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+}
+
+fn overlap_len(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
+    a1.min(b1) - a0.max(b0)
+}
+
+impl WorldState {
+    pub fn new(opts: &StartOptions) -> Result<Self, String> {
+        let overrides = load_tile_overrides()?;
+        let tilesets = tileset_infos();
+
+        let loaded = load_level(&opts.level_dir);
+        if !opts.level_dir.join("level.ron").exists() {
+            return Err(format!("no level.ron in {}", opts.level_dir.display()));
+        }
+        for (path, err) in &loaded.errors {
+            eprintln!("[load error] {}: {err}", path.display());
+        }
+        let data = loaded.data;
+        for issue in validate_level(&data, &tilesets, &overrides) {
+            eprintln!("{}", format_issue(&issue));
+        }
+
+        let season = opts.season.unwrap_or(data.level.start_season);
+        let room_id = opts.room.clone().unwrap_or_else(|| data.level.start_room.clone());
+        let Some(room) = data.rooms.get(&room_id) else {
+            return Err(format!(
+                "start room \"{room_id}\" does not exist in {} (rooms: {:?})",
+                opts.level_dir.display(),
+                data.rooms.keys().collect::<Vec<_>>()
+            ));
+        };
+        let (x, y) = match opts.at {
+            Some(p) => p,
+            None => {
+                let wanted = if opts.room.is_none() { Some(data.level.start_spawn.as_str()) } else { None };
+                let spawn = [season, season.other()].iter().find_map(|s| {
+                    room.entities.get(*s).iter().find_map(|e| match e {
+                        Entity::Spawn { id, x, y } if wanted.is_none_or(|w| w == id) => {
+                            Some((*x as f32, *y as f32))
+                        }
+                        _ => None,
+                    })
+                });
+                spawn.ok_or_else(|| {
+                    format!(
+                        "room \"{room_id}\" has no Spawn entity{}; pass --at x,y",
+                        wanted.map(|w| format!(" named \"{w}\"")).unwrap_or_default()
+                    )
+                })?
+            }
+        };
+
+        let mut world = WorldState {
+            player: Player::new(0.0, 0.0),
+            terrain: Terrain::empty(0, 0),
+            ghost_mode: false,
+            level: data,
+            overrides,
+            tilesets,
+            room_id: room_id.clone(),
+            season,
+            checkpoint: Checkpoint { room: room_id.clone(), x, y, season },
+            collected_carrots: BTreeSet::new(),
+            deaths: 0,
+            render_cache: None,
+            render_dirty: true,
+            camera_snap: true,
+            room_banner: None,
+            transition: Transition::None,
+            flash: 0.0,
+            warned: HashSet::new(),
+        };
+        world.enter_room(&room_id, x, y);
+        world.show_room_banner();
+        Ok(world)
+    }
+
+    pub fn room(&self) -> Option<&Room> {
+        self.level.rooms.get(&self.room_id)
+    }
+
+    pub fn player_room_pos(&self) -> (f32, f32) {
+        let h = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
+        (self.player.position.x, h - self.player.position.y - self.player.height)
+    }
+
+    pub fn entities(&self) -> &[Entity] {
+        self.room().map_or(&[], |r| r.entities.get(self.season).as_slice())
+    }
+
+    pub fn carrot_collected(&self, room: &str, id: &str) -> bool {
+        self.collected_carrots.contains(&(room.to_owned(), id.to_owned()))
+    }
+
+    fn show_room_banner(&mut self) {
+        let name = self.room().map(|r| r.name.trim().to_owned()).filter(|n| !n.is_empty());
+        self.room_banner = name.map(|n| (n, ROOM_BANNER_TIME));
+    }
+
+    pub fn room_banner(&self) -> Option<(&str, f32)> {
+        let (name, left) = self.room_banner.as_ref()?;
+        let elapsed = ROOM_BANNER_TIME - left;
+        let alpha = (elapsed / ROOM_BANNER_FADE_IN).min(1.0) * (left / ROOM_BANNER_FADE_OUT).min(1.0);
+        Some((name.as_str(), alpha.clamp(0.0, 1.0)))
+    }
+
+    pub fn fade_alpha(&self) -> f32 {
+        match &self.transition {
+            Transition::None => 0.0,
+            Transition::FadeOut { t, .. } => (t / FADE_OUT_TIME).clamp(0.0, 1.0),
+            Transition::Arriving { t, .. } => (1.0 - t / FADE_IN_TIME).clamp(0.0, 1.0),
+        }
+    }
+
+    pub fn death_flash(&self) -> f32 {
+        (self.flash / DEATH_FLASH_TIME).clamp(0.0, 1.0)
+    }
+
+    pub fn in_transition(&self) -> bool {
+        !matches!(self.transition, Transition::None)
+    }
+
+    pub fn reload_current_room(&mut self) {
+        self.rebuild_terrain();
+        self.render_dirty = true;
+        if !self.ghost_mode && self.player_overlaps_solid() {
+            self.die();
+        }
+    }
+
+    pub fn enter_room(&mut self, id: &str, x: f32, y: f32) -> bool {
+        let Some(room) = self.level.rooms.get(id) else { return false };
+        let h = room.height as f32;
+        let changed = self.room_id != id;
+        self.room_id = id.to_owned();
+        self.transition = Transition::None;
+        self.rebuild_terrain();
+        self.render_dirty = true;
+        self.camera_snap = true;
+        self.player = Player::new(x, h - y - 2.0);
+        if changed {
+            self.show_room_banner();
+        }
+        true
+    }
+
+    pub fn set_season(&mut self, season: Season) {
+        if self.season != season {
+            self.season = season;
+            self.reload_current_room();
+        }
+    }
+
+    pub fn shift_season(&mut self) {
+        self.set_season(self.season.other());
+    }
+
+    pub fn ensure_render_cache(&mut self, textures: &TextureManager) {
+        if !self.render_dirty && self.render_cache.is_some() {
+            return;
+        }
+        self.render_cache = self
+            .level
+            .rooms
+            .get(&self.room_id)
+            .map(|room| RoomRenderCache::build(room, self.season, textures, &self.overrides));
+        self.render_dirty = false;
+    }
+
+    fn rebuild_terrain(&mut self) {
+        self.terrain = match self.level.rooms.get(&self.room_id) {
+            Some(room) => Terrain::from_room(room, self.season, &self.overrides),
+            None => Terrain::empty(0, 0),
+        };
+    }
+
+    fn player_overlaps_solid(&self) -> bool {
+        let p = &self.player;
+        let inset = 0.05;
+        self.terrain.overlaps_solid(
+            p.position.x + inset,
+            p.position.y + inset,
+            p.width - 2.0 * inset,
+            p.height - 2.0 * inset,
+        )
+    }
+
+    fn player_overlaps_spike(&self) -> bool {
+        let p = &self.player;
+        let inset = 0.2;
+        self.terrain.overlaps_spike(
+            p.position.x + inset,
+            p.position.y + inset,
+            p.width - 2.0 * inset,
+            p.height - 2.0 * inset,
+        )
+    }
+
+    fn player_rect(&self) -> (f32, f32, f32, f32) {
+        let p = &self.player;
+        (p.position.x, p.position.y, p.width, p.height)
+    }
+
+    fn entity_game_rect(&self, e: &Entity) -> (f32, f32, f32, f32) {
+        let (x, y, w, h) = e.rect();
+        let rh = self.room().map_or(0, |r| r.height);
+        (x as f32, (rh - y - h) as f32, w as f32, h as f32)
+    }
+
+    pub fn die(&mut self) {
+        self.deaths += 1;
+        let mut cp = self.checkpoint.clone();
+        if !self.level.rooms.contains_key(&cp.room) {
+            let start = self.level.level.start_room.clone();
+            let room = if self.level.rooms.contains_key(&start) {
+                start
+            } else if let Some(first) = self.level.rooms.keys().next() {
+                first.clone()
+            } else {
+                return;
+            };
+            let spawn = self.level.rooms[&room].entities.get(cp.season).iter().find_map(|e| match e {
+                Entity::Spawn { x, y, .. } => Some((*x as f32, *y as f32)),
+                _ => None,
+            });
+            let (x, y) = spawn.unwrap_or((1.0, 1.0));
+            cp = Checkpoint { room, x, y, season: cp.season };
+            self.checkpoint = cp.clone();
+        }
+        self.season = cp.season;
+        self.enter_room(&cp.room, cp.x, cp.y);
+        self.flash = DEATH_FLASH_TIME;
+    }
+
+    fn set_checkpoint(&mut self, x: f32, y: f32) {
+        self.checkpoint = Checkpoint { room: self.room_id.clone(), x, y, season: self.season };
+    }
+
+    pub fn update(&mut self, dt: f32, controller: &Controller) {
+        self.flash = (self.flash - dt).max(0.0);
+        if let Some((_, t)) = &mut self.room_banner {
+            *t -= dt;
+            if *t <= 0.0 {
+                self.room_banner = None;
+            }
+        }
+
+        if let Transition::FadeOut { t, .. } = &mut self.transition {
+            *t += dt;
+            if *t >= FADE_OUT_TIME {
+                self.finish_fade_out();
+            }
+            return;
+        }
+        let arriving = matches!(self.transition, Transition::Arriving { .. });
+
+        if controller.shift_pressed && !arriving {
+            self.shift_season();
+        }
+
+        let pre_v = self.player.velocity;
+        if self.ghost_mode {
+            self.player.update_ghost(dt, controller);
+        } else if let Transition::Arriving { edge, .. } = &self.transition {
+            let mut auto = Controller::new();
+            match edge {
+                Some(Edge::Left) => auto.input_dir.x = 1.0,
+                Some(Edge::Right) => auto.input_dir.x = -1.0,
+                _ => {}
+            }
+            self.player.update(dt, &self.terrain, &auto);
+        } else {
+            self.player.update(dt, &self.terrain, controller);
+        }
+
+        if let Transition::Arriving { t, edge, start } = &mut self.transition {
+            *t += dt;
+            let moved = (self.player.position - *start).length();
+            let done = match edge {
+                Some(Edge::Left | Edge::Right) => moved >= ARRIVE_WALK_DISTANCE || *t >= ARRIVE_MAX_TIME,
+                Some(Edge::Top | Edge::Bottom) => *t >= FADE_IN_TIME + 0.05,
+                None => *t >= FADE_IN_TIME,
+            };
+            if done {
+                self.transition = Transition::None;
+            }
+        }
+
+        if !self.ghost_mode && self.player_overlaps_spike() {
+            self.die();
+            return;
+        }
+
+        self.touch_entities();
+
+        if !self.in_transition() {
+            self.check_exits(controller, pre_v);
+        }
+    }
+
+    fn touch_entities(&mut self) {
+        let pr = self.player_rect();
+        let room = self.room_id.clone();
+        let mut picked = Vec::new();
+        for e in self.entities() {
+            let r = self.entity_game_rect(e);
+            if !rects_overlap(pr, r) {
+                continue;
+            }
+            match e {
+                Entity::Carrot { id, .. } => picked.push((room.clone(), id.clone())),
+                _ => {}
+            }
+        }
+        self.collected_carrots.extend(picked);
+    }
+
+    fn warn_once(&mut self, key: String, msg: String) {
+        if self.warned.insert(key) {
+            eprintln!("[exit] {msg}");
+        }
+    }
+
+    fn check_exits(&mut self, controller: &Controller, pre_v: Vector2) {
+        let Some(room) = self.room() else { return };
+        let (rw, rh) = (room.width, room.height);
+        let p = &self.player;
+        let (px, py, pw, ph) = (p.position.x, p.position.y, p.width, p.height);
+        let pr = (px, py, pw, ph);
+        let vel = |v: f32, pre: f32| if v != 0.0 { v } else { pre };
+        let (vx, vy) = (vel(p.velocity.x, pre_v.x), vel(p.velocity.y, pre_v.y));
+        let (ix, iy) = (controller.input_dir.x, controller.input_dir.y);
+
+        let mut hit: Option<Entity> = None;
+        for e in self.entities() {
+            let Entity::Exit { trigger, x, y, w, h, .. } = e else { continue };
+            let fired = match trigger {
+                Trigger::Door => controller.up_pressed && rects_overlap(pr, self.entity_game_rect(e)),
+                Trigger::Edge => {
+                    let Some(edge) = exit_edge(rw, rh, e) else { continue };
+                    let (gy0, gy1) = ((rh - y - h) as f32, (rh - y) as f32);
+                    let (zx0, zx1) = (*x as f32, (x + w) as f32);
+                    match edge {
+                        Edge::Left => {
+                            px <= EDGE_EPS && overlap_len(py, py + ph, gy0, gy1) > 0.1 && (ix < 0.0 || vx < 0.0)
+                        }
+                        Edge::Right => {
+                            px + pw >= rw as f32 - EDGE_EPS
+                                && overlap_len(py, py + ph, gy0, gy1) > 0.1
+                                && (ix > 0.0 || vx > 0.0)
+                        }
+                        Edge::Top => {
+                            py <= EDGE_EPS && overlap_len(px, px + pw, zx0, zx1) > 0.1 && (iy < 0.0 || vy < 0.0)
+                        }
+                        Edge::Bottom => {
+                            py + ph >= rh as f32 - EDGE_EPS
+                                && overlap_len(px, px + pw, zx0, zx1) > 0.1
+                                && (iy > 0.0 || vy > 0.0)
+                        }
+                    }
+                }
+            };
+            if fired {
+                hit = Some(e.clone());
+                break;
+            }
+        }
+        if let Some(exit) = hit {
+            self.begin_exit(&exit);
+        }
+    }
+
+    fn begin_exit(&mut self, exit: &Entity) {
+        let Entity::Exit { id, trigger, to_room, to_exit, .. } = exit else { return };
+        let key = format!("{}/{}", self.room_id, id);
+        let Some(target_room) = self.level.rooms.get(to_room) else {
+            self.warn_once(key, format!("{}: exit \"{id}\" targets missing room \"{to_room}\"", self.room_id));
+            return;
+        };
+        let target = target_room
+            .entities
+            .get(self.season)
+            .iter()
+            .find(|e| e.is_exit() && e.id() == to_exit);
+        let Some(target) = target else {
+            self.warn_once(
+                key,
+                format!("{}: exit \"{id}\" targets missing exit \"{to_room}/{to_exit}\" (this season)", self.room_id),
+            );
+            return;
+        };
+
+        let (tw, th) = (target_room.width, target_room.height);
+        let (ax, ay, _, _) = arrival_rect(tw, th, target);
+        let target_trigger = match target {
+            Entity::Exit { trigger, .. } => *trigger,
+            _ => Trigger::Door,
+        };
+        let mut pending = PendingArrival {
+            room: to_room.clone(),
+            x: ax as f32,
+            y: ay as f32,
+            check_x: ax as f32,
+            check_y: ay as f32,
+            arrive_edge: None,
+        };
+
+        if *trigger == Trigger::Edge && target_trigger == Trigger::Edge {
+            if let (Some(src_edge), Some(dst_edge)) = (
+                self.room().and_then(|r| exit_edge(r.width, r.height, exit)),
+                exit_edge(tw, th, target),
+            ) {
+                let (sx, sy) = exit.pos();
+                let (bx, by) = self.player_room_pos();
+                let offset = match src_edge {
+                    Edge::Left | Edge::Right => by - sy as f32,
+                    Edge::Top | Edge::Bottom => bx - sx as f32,
+                };
+                let max_off = (along_edge_len(dst_edge, target) - 2).max(0) as f32;
+                let along = offset.clamp(0.0, max_off);
+                let (tx, ty) = target.pos();
+                let (start_x, start_y) = match dst_edge {
+                    Edge::Left => (0.0, ty as f32 + along),
+                    Edge::Right => ((tw - 2) as f32, ty as f32 + along),
+                    Edge::Bottom => (tx as f32 + along, 0.0),
+                    Edge::Top => (tx as f32 + along, (th - 2) as f32),
+                };
+                pending.x = start_x;
+                pending.y = start_y;
+                let (cx, cy) = match dst_edge {
+                    Edge::Left => (ax as f32, start_y),
+                    Edge::Right => (ax as f32, start_y),
+                    Edge::Bottom | Edge::Top => (start_x, ay as f32),
+                };
+                pending.check_x = cx;
+                pending.check_y = cy;
+                pending.arrive_edge = Some(dst_edge);
+            }
+        }
+
+        self.transition = Transition::FadeOut { t: 0.0, pending };
+    }
+
+    fn finish_fade_out(&mut self) {
+        let Transition::FadeOut { pending, .. } = std::mem::replace(&mut self.transition, Transition::None)
+        else {
+            return;
+        };
+        if !self.enter_room(&pending.room, pending.x, pending.y) {
+            return;
+        }
+        self.set_checkpoint(pending.check_x, pending.check_y);
+        let start = self.player.position;
+        if pending.arrive_edge == Some(Edge::Bottom) {
+            self.player.velocity.y = -ARRIVE_RISE_SPEED;
+        }
+        self.transition = Transition::Arriving { t: 0.0, edge: pending.arrive_edge, start };
+    }
+}

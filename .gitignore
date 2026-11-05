@@ -1,0 +1,17 @@
+target/
+.vs/
+
+# Generated map variants
+assets/maps/gen_h_*.png
+assets/maps/gen_v_*.png
+
+# Generated WASM files
+web/*.js
+web/*.wasm
+web/*.data
+
+# Release build artifacts
+release-build/
+tidalcave-linux.tar.gz
+tidalcave-windows.zip
+waves-web.tar.gz

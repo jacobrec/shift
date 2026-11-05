@@ -1,0 +1,9 @@
+Overview(
+    version: 1,
+    positions: {
+        "burrow": (6.0, 68.0),
+        "cavern": (88.0, 20.0),
+        "meadow": (8.0, 40.0),
+        "sky": (130.0, -4.0),
+    },
+)

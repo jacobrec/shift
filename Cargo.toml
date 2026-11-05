@@ -1,0 +1,19 @@
+[package]
+name = "wave_github_gameoff2025"
+version = "0.1.0"
+edition = "2021"
+default-run = "wave_github_gameoff2025"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[dependencies]
+raylib = "5.5.1"
+texture_manager_macro = { path = "texture_manager_macro" }
+texture_helpers = { path = "texture_helpers" }
+screen_manager = { path = "screen_manager" }
+
+level_format = { path = "level_format" }
+
+[workspace]
+members = [".", "editor"]
+default-members = [".", "editor"]

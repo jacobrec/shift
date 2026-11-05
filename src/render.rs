@@ -1,0 +1,337 @@
+use crate::{pixels_per_world_unit, Neighbors, TextureManager, AUTOTILE_SHEETS, SINGLE_TILES};
+use level_format::{behavior_of, Behavior, Cell, Overrides, Room, Season, TileGrid, TileLayer};
+use raylib::prelude::*;
+use texture_helpers::{TileSeason, TILE_SIZE};
+
+pub fn tile_season(season: Season) -> TileSeason {
+    match season {
+        Season::Summer => TileSeason::Summer,
+        Season::Winter => TileSeason::Winter,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SheetRef {
+    Autotile(usize),
+    Single(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ResolvedTile {
+    pub sheet: SheetRef,
+    pub src: Rectangle,
+    pub season: Season,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VisibleRect {
+    pub x0: i32,
+    pub y0: i32,
+    pub x1: i32,
+    pub y1: i32,
+}
+
+impl VisibleRect {
+    pub fn from_camera(camera: &Camera2D, screen_w: f32, screen_h: f32) -> Self {
+        let ppw = pixels_per_world_unit();
+        let left = camera.target.x - camera.offset.x / camera.zoom;
+        let top = camera.target.y - camera.offset.y / camera.zoom;
+        VisibleRect {
+            x0: (left / ppw).floor() as i32 - 1,
+            y0: (top / ppw).floor() as i32 - 1,
+            x1: ((left + screen_w / camera.zoom) / ppw).ceil() as i32 + 1,
+            y1: ((top + screen_h / camera.zoom) / ppw).ceil() as i32 + 1,
+        }
+    }
+}
+
+pub struct RoomRenderCache {
+    width: i32,
+    height: i32,
+    season: Season,
+    layers: [Vec<Option<ResolvedTile>>; 4],
+}
+
+impl RoomRenderCache {
+    pub fn build(
+        room: &Room,
+        season: Season,
+        textures: &TextureManager,
+        overrides: &Overrides,
+    ) -> Self {
+        let n = (room.width.max(0) * room.height.max(0)) as usize;
+        let mut cache = RoomRenderCache {
+            width: room.width,
+            height: room.height,
+            season,
+            layers: [vec![None; n], vec![None; n], vec![None; n], vec![None; n]],
+        };
+        for layer in TileLayer::ALL {
+            cache.rebuild_cells(
+                room,
+                season,
+                textures,
+                overrides,
+                layer,
+                0,
+                0,
+                room.width - 1,
+                room.height - 1,
+            );
+        }
+        cache
+    }
+
+    pub fn width(&self) -> i32 {
+        self.width
+    }
+
+    pub fn height(&self) -> i32 {
+        self.height
+    }
+
+    pub fn get(&self, layer: TileLayer, x: i32, y: i32) -> Option<&ResolvedTile> {
+        if x < 0 || y < 0 || x >= self.width || y >= self.height {
+            return None;
+        }
+        self.layers[layer.index()][(y * self.width + x) as usize].as_ref()
+    }
+
+    pub fn season(&self) -> Season {
+        self.season
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn rebuild_cells(
+        &mut self,
+        room: &Room,
+        season: Season,
+        textures: &TextureManager,
+        overrides: &Overrides,
+        layer: TileLayer,
+        x0: i32,
+        y0: i32,
+        x1: i32,
+        y1: i32,
+    ) {
+        if room.width != self.width || room.height != self.height || season != self.season {
+            *self = RoomRenderCache::build(room, season, textures, overrides);
+            return;
+        }
+        let grid = room.layer(layer).get(season);
+        let (lo_x, hi_x) = (x0.min(x1), x0.max(x1));
+        let (lo_y, hi_y) = (y0.min(y1), y0.max(y1));
+        let (x0, x1) = ((lo_x - 1).max(0), (hi_x + 1).min(room.width - 1));
+        let (y0, y1) = ((lo_y - 1).max(0), (hi_y + 1).min(room.height - 1));
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let resolved = grid
+                    .get(x, y)
+                    .and_then(|cell| resolve_cell(grid, x, y, cell, season, textures, overrides));
+                self.layers[layer.index()][(y * self.width + x) as usize] = resolved;
+            }
+        }
+    }
+}
+
+fn sheet_rect(col: i32, row: i32) -> Rectangle {
+    Rectangle::new(
+        (col * TILE_SIZE) as f32,
+        (row * TILE_SIZE) as f32,
+        TILE_SIZE as f32,
+        TILE_SIZE as f32,
+    )
+}
+
+fn connects(grid: &TileGrid, overrides: &Overrides, own_id: &str, own: Behavior, x: i32, y: i32) -> bool {
+    if !grid.in_bounds(x, y) {
+        return true;
+    }
+    let Some(cell) = grid.get(x, y) else { return false };
+    let other = behavior_of(overrides, cell.tileset());
+    match own {
+        Behavior::Solid => other == Behavior::Solid,
+        Behavior::Spike => other == Behavior::Spike || other == Behavior::Solid,
+        Behavior::None => cell.tileset() == own_id,
+    }
+}
+
+pub fn resolve_cell(
+    grid: &TileGrid,
+    x: i32,
+    y: i32,
+    cell: &Cell,
+    season: Season,
+    textures: &TextureManager,
+    overrides: &Overrides,
+) -> Option<ResolvedTile> {
+    let id = cell.tileset();
+    if let Some(i) = SINGLE_TILES.iter().position(|s| *s == id) {
+        return Some(ResolvedTile { sheet: SheetRef::Single(i), src: sheet_rect(0, 0), season });
+    }
+    let i = AUTOTILE_SHEETS.iter().position(|s| s.id == id)?;
+    let src = match cell {
+        Cell::Fixed(_, col, row) => {
+            let n = AUTOTILE_SHEETS[i].kind.grid_size();
+            if *col < 0 || *row < 0 || *col >= n || *row >= n {
+                return None;
+            }
+            sheet_rect(*col, *row)
+        }
+        Cell::Auto(_) => {
+            let sheet = textures.autotile_in(id, tile_season(season))?;
+            let own = behavior_of(overrides, id);
+            let c = |dx: i32, dy: i32| connects(grid, overrides, id, own, x + dx, y + dy);
+            let neighbors = Neighbors {
+                up: c(0, 1),
+                up_right: c(1, 1),
+                right: c(1, 0),
+                down_right: c(1, -1),
+                down: c(0, -1),
+                down_left: c(-1, -1),
+                left: c(-1, 0),
+                up_left: c(-1, 1),
+            };
+            sheet.get_tile_rect(x, y, &neighbors)
+        }
+    };
+    Some(ResolvedTile { sheet: SheetRef::Autotile(i), src, season })
+}
+
+fn tile_texture<'a>(textures: &'a TextureManager, tile: &ResolvedTile) -> Option<&'a Texture2D> {
+    let season = tile_season(tile.season);
+    match tile.sheet {
+        SheetRef::Autotile(i) => textures.autotile_in(AUTOTILE_SHEETS[i].id, season).map(|a| a.texture()),
+        SheetRef::Single(i) => textures.single_tile_in(SINGLE_TILES[i], season),
+    }
+}
+
+pub fn draw_resolved(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    tile: &ResolvedTile,
+    wx: f32,
+    wy: f32,
+    tint: Color,
+) {
+    let texture = tile_texture(textures, tile);
+    if let Some(texture) = texture {
+        draw_tile_texture(d, texture, tile.src, wx, wy, tint);
+    }
+}
+
+fn draw_tile_texture(
+    d: &mut impl RaylibDraw,
+    texture: &Texture2D,
+    src: Rectangle,
+    wx: f32,
+    wy: f32,
+    tint: Color,
+) {
+    let ppw = pixels_per_world_unit();
+    d.draw_texture_pro(
+        texture,
+        src,
+        Rectangle::new(wx * ppw, wy * ppw, ppw, ppw),
+        Vector2::zero(),
+        0.0,
+        tint,
+    );
+}
+
+pub fn draw_layer(
+    d: &mut impl RaylibDraw,
+    cache: &RoomRenderCache,
+    textures: &TextureManager,
+    layer: TileLayer,
+    visible: VisibleRect,
+    tint: Color,
+) {
+    let season = tile_season(cache.season);
+    let sheets = textures.autotile_sheets_in(season);
+    let singles = textures.single_tiles_in(season);
+    let cells = &cache.layers[layer.index()];
+    let (w, h) = (cache.width, cache.height);
+    let wx0 = visible.x0.max(0);
+    let wx1 = visible.x1.min(w);
+    let wy0 = visible.y0.max(0);
+    let wy1 = visible.y1.min(h);
+    for wy in wy0..wy1 {
+        let ry = h - 1 - wy;
+        for wx in wx0..wx1 {
+            let Some(tile) = &cells[(ry * w + wx) as usize] else { continue };
+            let texture = match tile.sheet {
+                SheetRef::Autotile(i) => sheets[i].1.texture(),
+                SheetRef::Single(i) => singles[i].1,
+            };
+            draw_tile_texture(d, texture, tile.src, wx as f32, wy as f32, tint);
+        }
+    }
+}
+
+pub fn draw_resolved_px(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    tile: &ResolvedTile,
+    x: f32,
+    y: f32,
+    size: f32,
+    tint: Color,
+) {
+    let texture = tile_texture(textures, tile);
+    if let Some(texture) = texture {
+        d.draw_texture_pro(texture, tile.src, Rectangle::new(x, y, size, size), Vector2::zero(), 0.0, tint);
+    }
+}
+
+fn with_alpha(c: Color, alpha: u8) -> Color {
+    Color::new(c.r, c.g, c.b, (c.a as u32 * alpha as u32 / 255) as u8)
+}
+
+pub fn draw_carrot_on_tile(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, tile: f32, alpha: u8) {
+    let carrot = &textures.entities.carrot;
+    let scale = tile / TILE_SIZE as f32;
+    let (w, h) = (carrot.width as f32 * scale, carrot.height as f32 * scale);
+    draw_carrot_px(d, textures, x + (tile - w) / 2.0, y + (tile - h) / 2.0, w, h, alpha);
+}
+
+pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    let carrot = &textures.entities.carrot;
+    d.draw_texture_pro(
+        carrot,
+        Rectangle::new(0.0, 0.0, carrot.width as f32, carrot.height as f32),
+        Rectangle::new(x, y, w, h),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}
+
+pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    let flag = Color::new(200, 200, 200, 255);
+    d.draw_rectangle(
+        (x + w * 0.45) as i32,
+        (y + h * 0.1) as i32,
+        (w * 0.08).max(2.0) as i32,
+        (h * 0.9) as i32,
+        with_alpha(Color::new(90, 60, 40, 255), alpha),
+    );
+    d.draw_triangle(
+        Vector2::new(x + w * 0.53, y + h * 0.1),
+        Vector2::new(x + w * 0.53, y + h * 0.5),
+        Vector2::new(x + w * 0.95, y + h * 0.3),
+        with_alpha(flag, alpha),
+    );
+}
+
+pub fn draw_door_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    let door = &textures.entities.door;
+    d.draw_texture_pro(
+        door,
+        Rectangle::new(0.0, 0.0, door.width as f32, door.height as f32),
+        Rectangle::new(x, y, w, h),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}

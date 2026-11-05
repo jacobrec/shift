@@ -1,0 +1,54 @@
+Room(
+    version: 1,
+    width: 30,
+    height: 14,
+    name: "Burrow",
+    midground: Shared(Tiles(
+        legend: {
+            'g': Auto("tiles/grass"),
+        },
+        rows: [
+            "gggggggggggggggggggggggggggggg",
+            "gggggggggggggggggggggggggggggg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gg..........................gg",
+            "gggggggggggggggggggggggggggggg",
+            "gggggggggggggggggggggggggggggg",
+            "gggggggggggggggggggggggggggggg",
+        ],
+    )),
+    entities: Shared([
+        Exit(
+            id: "back",
+            trigger: Door,
+            x: 4,
+            y: 3,
+            w: 2,
+            h: 2,
+            to_room: "meadow",
+            to_exit: "burrow_door",
+        ),
+        Carrot(
+            id: "b1",
+            x: 14,
+            y: 3,
+        ),
+        Carrot(
+            id: "b2",
+            x: 18,
+            y: 3,
+        ),
+        Carrot(
+            id: "b3",
+            x: 22,
+            y: 6,
+        ),
+    ]),
+)

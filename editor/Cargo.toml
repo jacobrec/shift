@@ -1,0 +1,14 @@
+[package]
+name = "shift_editor"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "editor"
+path = "src/main.rs"
+
+[dependencies]
+game = { package = "wave_github_gameoff2025", path = ".." }
+level_format = { path = "../level_format" }
+raylib = "5.5.1"
+screen_manager = { path = "../screen_manager" }

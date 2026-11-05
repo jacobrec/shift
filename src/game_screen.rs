@@ -1,0 +1,339 @@
+use crate::player::Player;
+use crate::render::{draw_carrot_on_tile, draw_door_px, draw_layer, VisibleRect};
+use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
+use level_format::{Entity, Season, TileLayer, Trigger};
+use raylib::prelude::*;
+use screen_manager::{Screen, ScreenCommand};
+
+const DEFAULT_SPRITE_PALLETTE: &[f32; 4] = &[172.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0];
+const COLOR_PALETTES: &[[f32; 4]] = &[
+    [99.0 / 255.0, 155.0 / 255.0, 1.0, 1.0],
+    [55.0 / 255.0, 148.0 / 255.0, 110.0 / 255.0, 1.0],
+    [172.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0],
+    [118.0 / 255.0, 66.0 / 255.0, 138.0 / 255.0, 1.0],
+];
+
+fn smooth_axis(
+    current: f32,
+    velocity: &mut f32,
+    target: f32,
+    omega: f32,
+    dt: f32,
+    exp: f32,
+    max_speed: f32,
+) -> f32 {
+    let change = current - target;
+
+    let temp = (*velocity + omega * change) * dt;
+    *velocity = (*velocity - omega * temp) * exp;
+
+    if velocity.abs() > max_speed {
+        *velocity = velocity.signum() * max_speed;
+    }
+
+    target + (change + temp) * exp
+}
+
+fn smooth_camera_to_target(
+    camera: &mut Camera2D,
+    camera_velocity: &mut Vector2,
+    target_x: f32,
+    target_y: f32,
+    dt: f32,
+    smooth_time: f32,
+) {
+    let max_speed = 10000.0;
+    let omega = 2.0 / smooth_time;
+    let x = omega * dt;
+    let exp = 1.0 / (1.0 + x + 0.48 * x * x + 0.235 * x * x * x);
+
+    camera.target.x = smooth_axis(
+        camera.target.x,
+        &mut camera_velocity.x,
+        target_x,
+        omega,
+        dt,
+        exp,
+        max_speed,
+    );
+    camera.target.y = smooth_axis(
+        camera.target.y,
+        &mut camera_velocity.y,
+        target_y,
+        omega,
+        dt,
+        exp,
+        max_speed,
+    );
+}
+
+fn render_player(
+    d: &mut RaylibDrawHandle,
+    player: &Player,
+    textures: &crate::TextureManager,
+    shader: &mut Shader,
+    shader_locs: &ShaderLocs,
+    debug_render: bool,
+) {
+    macro_rules! animate {
+        ($frames:expr, $frame_length:expr) => {
+            &$frames[(player.time / $frame_length) as usize % $frames.len()]
+        };
+    }
+
+    const WALK_FRAME_LENGTH: f32 = 0.1;
+    const FALLING_FRAME_LENGTH: f32 = 0.15;
+    const SLIDING_FRAME_LENGTH: f32 = 0.2;
+    const IDLE_FRAME_LENGTH: f32 = 0.25;
+
+    let rotation = 0.0;
+
+    let pt = &textures.player.bunny;
+    let texture = if player.is_sliding {
+        animate!(pt.sliding, SLIDING_FRAME_LENGTH)
+    } else if player.on_ground {
+        if player.velocity.x != 0.0 {
+            animate!(pt.walk, WALK_FRAME_LENGTH)
+        } else {
+            animate!(pt.idle, IDLE_FRAME_LENGTH)
+        }
+    } else {
+        if player.velocity.y > 0.0 {
+            animate!(pt.falling, FALLING_FRAME_LENGTH)
+        } else {
+            &pt.falling[0]
+        }
+    };
+    let rw = 2.0;
+    let rh = 2.0;
+    let fudge_x = 0.0;
+    let fudge_y = 0.0;
+    let fudge_x_off = 0.0;
+    let fudge_y_off = 0.0;
+    let tw = rw * pixels_per_world_unit() * (1.0 + fudge_x);
+    let th = rh * pixels_per_world_unit() * (1.0 + fudge_y);
+
+    let palette = &COLOR_PALETTES[player.air_jumps as usize];
+
+    unsafe {
+        raylib::ffi::SetShaderValue(
+            shader.as_ref().clone(),
+            shader_locs.original_0,
+            DEFAULT_SPRITE_PALLETTE.as_ptr() as *const std::ffi::c_void,
+            raylib::ffi::ShaderUniformDataType::SHADER_UNIFORM_VEC4 as i32,
+        );
+        raylib::ffi::SetShaderValue(
+            shader.as_ref().clone(),
+            shader_locs.replace_0,
+            palette.as_ptr() as *const std::ffi::c_void,
+            raylib::ffi::ShaderUniformDataType::SHADER_UNIFORM_VEC4 as i32,
+        );
+    }
+
+    {
+        let mut d_shader = d.begin_shader_mode(shader);
+
+        d_shader.draw_texture_pro(
+            texture,
+            Rectangle::new(
+                0.0,
+                0.0,
+                if player.facing_dir < 0 {
+                    -1 * texture.width
+                } else {
+                    texture.width
+                } as f32,
+                texture.height as f32,
+            ),
+            Rectangle::new(
+                player.position.x * pixels_per_world_unit() - pixels_per_world_unit() * fudge_x_off
+                    + tw / 2.0,
+                player.position.y * pixels_per_world_unit() - pixels_per_world_unit() * fudge_y_off
+                    + th / 2.0,
+                tw,
+                th,
+            ),
+            Vector2::new(tw / 2.0, th / 2.0),
+            rotation,
+            Color::WHITE,
+        );
+    }
+
+    if debug_render {
+        d.draw_rectangle_lines(
+            (player.position.x * pixels_per_world_unit()) as i32,
+            (player.position.y * pixels_per_world_unit()) as i32,
+            (player.width * pixels_per_world_unit()) as i32,
+            (player.height * pixels_per_world_unit()) as i32,
+            Color::RED,
+        );
+    }
+}
+
+pub struct GameScreen {
+    camera: Camera2D,
+    camera_velocity: Vector2,
+    screen_width: f32,
+    screen_height: f32,
+}
+
+fn player_center_px(ctx: &GameContext) -> (f32, f32) {
+    let p = &ctx.world_state.player;
+    (p.position.x * pixels_per_world_unit(), p.position.y * pixels_per_world_unit())
+}
+
+impl GameScreen {
+    pub fn new(ctx: &GameContext) -> Self {
+        let (x, y) = player_center_px(ctx);
+        GameScreen {
+            camera: Camera2D {
+                target: Vector2::new(x, y),
+                offset: Vector2::new(800.0, 450.0),
+                rotation: 0.0,
+                zoom: 1.0,
+            },
+            camera_velocity: Vector2::zero(),
+            screen_width: 1600.0,
+            screen_height: 900.0,
+        }
+    }
+}
+
+fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
+    let ppw = pixels_per_world_unit();
+    let ws = &ctx.world_state;
+    let Some(room) = ws.room() else { return };
+    for e in ws.entities() {
+        let (x, y, w, h) = e.rect();
+        let (px, py) = (x as f32 * ppw, (room.height - y - h) as f32 * ppw);
+        let (pw, ph) = (w as f32 * ppw, h as f32 * ppw);
+        match e {
+            Entity::Carrot { id, .. } => {
+                if !ws.carrot_collected(&ws.room_id, id) {
+                    draw_carrot_on_tile(d, &ctx.textures, px, py, pw, 255);
+                }
+            }
+            Entity::Exit { trigger: Trigger::Door, .. } => {
+                draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
+            }
+            _ => {}
+        }
+        if ctx.debug_enabled {
+            let c = match e {
+                Entity::Exit { .. } => Color::new(255, 0, 255, 255),
+                Entity::Spawn { .. } => Color::BLUE,
+                _ => Color::new(0, 0, 0, 0),
+            };
+            if c.a > 0 {
+                d.draw_rectangle_lines(px as i32, py as i32, pw as i32, ph as i32, c);
+            }
+        }
+    }
+}
+
+impl Screen for GameScreen {
+    type Context = GameContext;
+
+    fn update(&mut self, dt: f32, ctx: &mut Self::Context) -> ScreenCommand<Self::Context> {
+        self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
+
+        if ctx.updating {
+            ctx.world_state.update(dt, &ctx.controller);
+        }
+        ctx.world_state.ensure_render_cache(&ctx.textures);
+
+        let (tx, ty) = player_center_px(ctx);
+        if ctx.world_state.camera_snap {
+            ctx.world_state.camera_snap = false;
+            self.camera.target = Vector2::new(tx, ty);
+            self.camera_velocity = Vector2::zero();
+        }
+        smooth_camera_to_target(&mut self.camera, &mut self.camera_velocity, tx, ty, dt, 0.12);
+
+        ScreenCommand::None
+    }
+
+    fn render(&mut self, rl: &mut RaylibHandle, thread: &RaylibThread, ctx: &Self::Context) {
+        let sw = rl.get_screen_width() as f32;
+        let sh = rl.get_screen_height() as f32;
+        let mut d = rl.begin_drawing(thread);
+        d.clear_background(Color::new(12, 12, 18, 255));
+
+        let ws = &ctx.world_state;
+        {
+            let mut d2 = d.begin_mode2D(self.camera);
+            let ppw = pixels_per_world_unit();
+            let visible = VisibleRect::from_camera(&self.camera, sw, sh);
+            let mut shader = ctx.render_state.player_shader.borrow_mut();
+
+            if let Some(room) = ws.room() {
+                let sky = match ws.season {
+                    Season::Summer => Color::new(135, 206, 235, 255),
+                    Season::Winter => Color::new(170, 190, 215, 255),
+                };
+                d2.draw_rectangle(0, 0, (room.width as f32 * ppw) as i32, (room.height as f32 * ppw) as i32, sky);
+            }
+
+            let cache = ws.render_cache.as_ref();
+            let layer = |d2: &mut RaylibMode2D<RaylibDrawHandle>, l: TileLayer| {
+                if let Some(cache) = cache {
+                    draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
+                }
+            };
+            layer(&mut d2, TileLayer::Background);
+            layer(&mut d2, TileLayer::Midground);
+            layer(&mut d2, TileLayer::Decoration);
+            draw_entities(&mut d2, ctx);
+            render_player(
+                &mut d2,
+                &ws.player,
+                &ctx.textures,
+                &mut shader,
+                &ctx.render_state.shader_locs,
+                ctx.debug_enabled,
+            );
+            layer(&mut d2, TileLayer::Foreground);
+        }
+
+        if let Some((name, alpha)) = ws.room_banner() {
+            let size = 40;
+            let w = d.measure_text(name, size);
+            let (x, y) = (sw as i32 / 2 - w / 2, 36);
+            let a = (alpha * 255.0) as u8;
+            d.draw_text(name, x + 3, y + 3, size, Color::new(0, 0, 0, a / 2));
+            d.draw_text(name, x, y, size, Color::new(255, 255, 255, a));
+        }
+
+        let fade = ws.fade_alpha();
+        if fade > 0.0 {
+            d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, (fade * 255.0) as u8));
+        }
+        let flash = ws.death_flash();
+        if flash > 0.0 {
+            d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(200, 30, 30, (flash * 200.0) as u8));
+        }
+
+        if ctx.debug_enabled {
+            let p = &ws.player;
+            let (rx, ry) = ws.player_room_pos();
+            d.draw_fps(10, 10);
+            d.draw_text(
+                &format!("Pos: ({:.2}, {:.2})   Vel: ({:.2}, {:.2})", p.position.x, p.position.y, p.velocity.x, p.velocity.y),
+                10,
+                35,
+                20,
+                Color::DARKGRAY,
+            );
+            d.draw_text(
+                &format!(
+                    "On Ground: {}   Sliding: {}   Room: {} ({:.1}, {:.1})",
+                    p.on_ground, p.is_sliding, ws.room_id, rx, ry
+                ),
+                10,
+                60,
+                20,
+                Color::DARKGRAY,
+            );
+        }
+    }
+}
