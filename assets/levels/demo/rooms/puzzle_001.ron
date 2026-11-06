@@ -53,11 +53,6 @@ Room(
             to_room: "puzzle_001",
             to_exit: "exit_02",
         ),
-        Spawn(
-            id: "spawn_01",
-            x: 2,
-            y: 29,
-        ),
         Exit(
             id: "exit_02",
             trigger: Edge,

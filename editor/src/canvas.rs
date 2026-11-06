@@ -325,6 +325,23 @@ impl Editor {
                 }
                 return;
             }
+            Drag::MovePlayer { grab } => {
+                if inp.l_down {
+                    let (mx, my) = self.to_room(inp.mouse.x, inp.mouse.y);
+                    if let Some(room) = env.ws.level.rooms.get(&self.room_id) {
+                        let (rw, rh) = (room.width, room.height);
+                        let x = ((mx - grab.0).round() as i32).clamp(0, (rw - 2).max(0));
+                        let y = ((my - grab.1).round() as i32).clamp(0, (rh - 2).max(0));
+                        let p = &mut env.ws.player;
+                        p.position.x = x as f32;
+                        p.position.y = rh as f32 - y as f32 - p.height;
+                        p.velocity = Vector2::zero();
+                    }
+                } else {
+                    self.drag = Drag::None;
+                }
+                return;
+            }
             Drag::Move { id, grab } => {
                 let cell = self.cell_at(inp.mouse);
                 if inp.l_down {
@@ -470,7 +487,21 @@ impl Editor {
         let Some(room) = env.ws.level.rooms.get(&self.room_id) else { return };
         let hit = ops::entity_at(room, season, cell.0, cell.1);
         match (self.tool, left, right) {
+            (Tool::Select, true, _) if env.ws.room_id == self.room_id && {
+                let (px, py) = env.ws.player_room_pos();
+                let (mx, my) = self.to_room(self.ui.inp.mouse.x, self.ui.inp.mouse.y);
+                mx >= px && mx < px + 2.0 && my >= py && my < py + 2.0
+            } =>
+            {
+                let (px, py) = env.ws.player_room_pos();
+                let (mx, my) = self.to_room(self.ui.inp.mouse.x, self.ui.inp.mouse.y);
+                self.selected = None;
+                self.multi.clear();
+                self.player_selected = true;
+                self.drag = Drag::MovePlayer { grab: (mx - px, my - py) };
+            }
             (Tool::Select, true, _) => {
+                self.player_selected = false;
                 if let Some(idx) = self.selected_index(env) {
                     let e = &room.entities.get(season)[idx];
                     if e.is_exit() {
@@ -890,6 +921,9 @@ impl Editor {
             Color::new(255, 255, 255, 150),
         );
         d.draw_rectangle_lines_ex(r, 2.0, Color::new(255, 255, 255, 230));
+        if self.player_selected {
+            d.draw_rectangle_lines_ex(r, 3.0, Color::YELLOW);
+        }
         let (cx, cy) = (r.x + r.width / 2.0, r.y + r.height / 2.0);
         d.draw_line_ex(Vector2::new(cx - 7.0, cy), Vector2::new(cx + 7.0, cy), 3.0, Color::BLACK);
         d.draw_line_ex(Vector2::new(cx, cy - 7.0), Vector2::new(cx, cy + 7.0), 3.0, Color::BLACK);
