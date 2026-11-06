@@ -49,6 +49,9 @@ impl Terrain {
     }
 
     pub fn at(&self, x: i32, y: i32) -> Tile {
+        if y >= self.height && x >= 0 && x < self.width {
+            return Tile::Air;
+        }
         if x < 0 || x >= self.width || y < 0 || y >= self.height {
             return Tile::Solid;
         }

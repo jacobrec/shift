@@ -433,6 +433,13 @@ impl WorldState {
         if !self.in_transition() {
             self.check_exits(controller, pre_v);
         }
+
+        if !self.ghost_mode && !self.in_transition() {
+            let rh = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
+            if self.player.position.y > rh {
+                self.die();
+            }
+        }
     }
 
     fn touch_entities(&mut self) {
