@@ -98,7 +98,7 @@ Room(
             w: 2,
             h: 2,
             to_room: "burrow",
-            to_exit: "back",
+            to_exit: "exit_01",
         ),
     ]),
 )
