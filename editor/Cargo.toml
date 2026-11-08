@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 game = { package = "wave_github_gameoff2025", path = ".." }
+texture_helpers = { path = "../texture_helpers" }
 level_format = { path = "../level_format" }
 raylib = "5.5.1"
 screen_manager = { path = "../screen_manager" }

@@ -1,5 +1,5 @@
 use crate::player::Player;
-use crate::render::{draw_carrot_on_tile, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{draw_carrot_on_tile, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{Entity, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -231,6 +231,17 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
     }
 }
 
+fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext) {
+    let ws = &ctx.world_state;
+    let Some(room) = ws.room() else { return };
+    let ppw = pixels_per_world_unit();
+    for e in ws.entities() {
+        let Entity::Decoration { image, x, y, w, h, .. } = e else { continue };
+        let (px, py) = (*x as f32 * ppw, (room.height - y - h) as f32 * ppw);
+        draw_decoration_px(d, &ctx.textures, image, ws.season, px, py, *w as f32 * ppw, *h as f32 * ppw, 255);
+    }
+}
+
 impl Screen for GameScreen {
     type Context = GameContext;
 
@@ -283,6 +294,7 @@ impl Screen for GameScreen {
             layer(&mut d2, TileLayer::Background);
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
+            draw_decorations(&mut d2, ctx);
             draw_entities(&mut d2, ctx);
             render_player(
                 &mut d2,

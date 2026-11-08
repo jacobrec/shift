@@ -307,6 +307,28 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
+pub fn draw_decoration_px(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    image: &str,
+    season: Season,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    alpha: u8,
+) {
+    let Some(tex) = textures.single_tile_in(image, tile_season(season)) else { return };
+    d.draw_texture_pro(
+        tex,
+        Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
+        Rectangle::new(x, y, w, h),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}
+
 pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
     let flag = Color::new(200, 200, 200, 255);
     d.draw_rectangle(

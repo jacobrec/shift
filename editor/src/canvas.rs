@@ -184,6 +184,9 @@ impl Editor {
                 .get(self.season)
                 .iter()
                 .filter(|e| {
+                    if matches!(e, Entity::Decoration { .. }) != self.is_decoration_layer() {
+                        return false;
+                    }
                     let (ex, ey, ew, eh) = e.rect();
                     ex < x0 + w && ex + ew > x0 && ey < y0 + h && ey + eh > y0
                 })
@@ -436,9 +439,25 @@ impl Editor {
             }
             return;
         }
-        match self.active {
+        match self.edit_target() {
             LayerSel::Tile(_) => self.tile_press(env, cell, inp.l_press, inp.r_press, inp.alt),
             LayerSel::Entities => self.entity_press(env, cell, inp.l_press, inp.r_press),
+        }
+    }
+
+    pub fn is_decoration_layer(&self) -> bool {
+        self.active == LayerSel::Tile(TileLayer::Decoration)
+    }
+
+    pub fn entity_mode(&self) -> bool {
+        self.active == LayerSel::Entities || self.is_decoration_layer()
+    }
+
+    fn edit_target(&self) -> LayerSel {
+        if self.entity_mode() {
+            LayerSel::Entities
+        } else {
+            self.active
         }
     }
 
@@ -485,7 +504,7 @@ impl Editor {
         }
         let season = self.season;
         let Some(room) = env.ws.level.rooms.get(&self.room_id) else { return };
-        let hit = ops::entity_at(room, season, cell.0, cell.1);
+        let hit = ops::entity_at(room, season, cell.0, cell.1, self.is_decoration_layer());
         match (self.tool, left, right) {
             (Tool::Select, true, _) if env.ws.room_id == self.room_id && {
                 let (px, py) = env.ws.player_room_pos();
@@ -570,6 +589,13 @@ impl Editor {
         });
     }
 
+    fn decoration_cells(&self, env: &Env) -> (i32, i32) {
+        let tile = texture_helpers::TILE_SIZE;
+        env.textures
+            .single_tile_in(&self.decoration_image, game::render::tile_season(self.season))
+            .map_or((1, 1), |t| ((t.width + tile - 1) / tile, (t.height + tile - 1) / tile))
+    }
+
     fn finish_place(&mut self, env: &mut Env, kind: EntityKind, x: i32, y: i32, w: i32, h: i32) {
         let season = self.season;
         let armed = if kind.is_exit() { self.armed_link.take() } else { None };
@@ -579,10 +605,13 @@ impl Editor {
         if let Some(a) = &armed {
             self.touch(env, &a.from_room);
         }
+        let (w, h) = if kind == EntityKind::Decoration { self.decoration_cells(env) } else { (w, h) };
+        let image = self.decoration_image.clone();
         let mut new_id = String::new();
         if let Some(room) = env.ws.level.rooms.get_mut(&room_id) {
-            let (cx, cy) = ops::clamp_pos(room, x, y, if kind.is_exit() { w } else { 1 }, if kind.is_exit() { h } else { 1 });
-            let e = ops::new_entity(room, kind, cx, cy, w, h);
+            let sized = kind.is_exit() || kind == EntityKind::Decoration;
+            let (cx, cy) = ops::clamp_pos(room, x, y, if sized { w } else { 1 }, if sized { h } else { 1 });
+            let e = ops::new_entity(room, kind, &image, cx, cy, w, h);
             new_id = e.id().to_owned();
             ops::place_entity(room, season, e);
             if let Some(a) = &armed {
@@ -763,7 +792,7 @@ impl Editor {
     }
 
     fn entity_alpha(&self) -> u8 {
-        if self.active == LayerSel::Entities {
+        if self.entity_mode() {
             255
         } else {
             140
@@ -788,6 +817,10 @@ impl Editor {
             let r = self.cell_rect(x, y, w, h);
             match e {
                 Entity::Carrot { .. } => draw_carrot_on_tile(d, env.textures, r.x, r.y, r.width, a),
+                Entity::Decoration { image, .. } => {
+                    game::render::draw_decoration_px(d, env.textures, image, self.season, r.x, r.y, r.width, r.height, a);
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::WHITE, a / 3));
+                }
                 Entity::Spawn { .. } => {
                     let tex = &env.textures.player.bunny.idle[0];
                     d.draw_texture_pro(
@@ -974,7 +1007,7 @@ impl Editor {
                 return;
             }
         }
-        match self.active {
+        match self.edit_target() {
             LayerSel::Tile(_) => {
                 if let Some(why) = self.paint_blocker() {
                     if matches!(self.tool, Tool::Brush | Tool::Erase | Tool::Rect | Tool::Fill) {
@@ -1013,6 +1046,7 @@ impl Editor {
                     let kind = self.entity_kind;
                     let (w, h) = match kind {
                         EntityKind::Spawn => (2, 2),
+                        EntityKind::Decoration => self.decoration_cells(env),
                         _ => (1, 1),
                     };
                     let r = match &self.drag {

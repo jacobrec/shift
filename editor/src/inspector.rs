@@ -1,6 +1,6 @@
 use super::actions::ActionId;
 use super::layout::INSPECTOR;
-use super::ops::{self, LayerSel, LinkStatus};
+use super::ops::{self, LinkStatus};
 use super::ui::{self, rect, text, TextEvent, AMBER, RED, TEXT, TEXT_DIM};
 use super::*;
 use level_format::{Entity, Room, Trigger};
@@ -26,7 +26,7 @@ impl Editor {
         };
         let idx = selected.as_deref().and_then(|id| ops::find_entity(room, season, id));
         match idx {
-            None if self.multi.len() > 1 && self.active == LayerSel::Entities => self.inspect_multi(d, env),
+            None if self.multi.len() > 1 && self.entity_mode() => self.inspect_multi(d, env),
             None if self.selection_counts(env).is_some() => self.inspect_tiles(d, env),
             None => {
                 let room = room.clone();
@@ -73,7 +73,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => carrots += 1,
                 Entity::Exit { .. } => exits += 1,
-                Entity::Spawn { .. } => {}
+                Entity::Spawn { .. } | Entity::Decoration { .. } => {}
             }
         }
         let incoming = ops::incoming_exits(&env.ws.level, &self.room_id);

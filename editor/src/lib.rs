@@ -162,6 +162,7 @@ pub struct Editor {
     pub tile_sheet: usize,
     pub tile_sel: Option<(i32, i32)>,
     pub entity_kind: EntityKind,
+    pub decoration_image: String,
     pub palette_search: String,
     pub palette_scroll: f32,
 
@@ -238,6 +239,7 @@ impl Editor {
             tile_sheet: 0,
             tile_sel: Some((0, 0)),
             entity_kind: EntityKind::Carrot,
+            decoration_image: ops::decoration_images().first().map(|s| (*s).to_owned()).unwrap_or_default(),
             palette_search: String::new(),
             palette_scroll: 0.0,
             view_cx: 0.0,
@@ -680,7 +682,7 @@ impl Editor {
             | ActionId::BrushSmaller
             | ActionId::BrushBigger => tile_layer,
             ActionId::DeleteSelected => {
-                (self.active == LayerSel::Entities && (self.selected.is_some() || !self.multi.is_empty()))
+                (self.entity_mode() && (self.selected.is_some() || !self.multi.is_empty()))
                     || (tile_layer && self.tsel.is_some())
             }
             ActionId::Bake | ActionId::Unbake | ActionId::Copy | ActionId::Cut => tile_layer && self.tsel.is_some(),
@@ -702,14 +704,20 @@ impl Editor {
         if next != self.active {
             self.tsel = None;
             self.multi.clear();
+            self.selected = None;
             self.pasting = false;
         }
         self.active = next;
         self.preview = None;
-        if self.active == LayerSel::Entities && !matches!(self.tool, Tool::Select | Tool::Brush) {
+        if self.is_decoration_layer() {
+            self.entity_kind = EntityKind::Decoration;
+        } else if self.entity_kind == EntityKind::Decoration {
+            self.entity_kind = EntityKind::Carrot;
+        }
+        if self.entity_mode() && !matches!(self.tool, Tool::Select | Tool::Brush) {
             self.tool = Tool::Select;
         }
-        if self.active != LayerSel::Entities {
+        if !self.entity_mode() {
             self.selected = None;
         }
     }
@@ -841,7 +849,7 @@ impl Editor {
     }
 
     pub fn delete_selected(&mut self, env: &mut Env) {
-        if self.active.tile().is_some() {
+        if !self.entity_mode() {
             self.clear_selection_tiles(env);
             return;
         }

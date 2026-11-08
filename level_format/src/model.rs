@@ -171,6 +171,7 @@ pub enum Trigger {
 pub enum Entity {
     Spawn { id: String, x: i32, y: i32 },
     Carrot { id: String, x: i32, y: i32 },
+    Decoration { id: String, image: String, x: i32, y: i32, w: i32, h: i32 },
     Exit { id: String, trigger: Trigger, x: i32, y: i32, w: i32, h: i32, to_room: String, to_exit: String },
 }
 
@@ -179,6 +180,7 @@ impl Entity {
         match self {
             Entity::Spawn { id, .. }
             | Entity::Carrot { id, .. }
+            | Entity::Decoration { id, .. }
             | Entity::Exit { id, .. } => id,
         }
     }
@@ -186,6 +188,7 @@ impl Entity {
         match *self {
             Entity::Spawn { x, y, .. }
             | Entity::Carrot { x, y, .. }
+            | Entity::Decoration { x, y, .. }
             | Entity::Exit { x, y, .. } => (x, y),
         }
     }
@@ -193,6 +196,7 @@ impl Entity {
         match self {
             Entity::Spawn { x, y, .. }
             | Entity::Carrot { x, y, .. }
+            | Entity::Decoration { x, y, .. }
             | Entity::Exit { x, y, .. } => {
                 *x = nx;
                 *y = ny;
@@ -203,7 +207,7 @@ impl Entity {
         match *self {
             Entity::Spawn { .. } => (2, 2),
             Entity::Carrot { .. } => (1, 1),
-            Entity::Exit { w, h, .. } => (w, h),
+            Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }
     }
     pub fn rect(&self) -> (i32, i32, i32, i32) {

@@ -37,7 +37,7 @@ pub(super) fn discover_tilesets(env: &Env) -> Vec<TilesetEntry> {
             swatch,
         });
     }
-    for id in SINGLE_TILES {
+    for id in SINGLE_TILES.iter().filter(|id| !id.starts_with(ops::DECORATION_PREFIX)) {
         let (folder, name) = split_id(id);
         out.push(TilesetEntry { id: (*id).to_owned(), name, folder, autotile_grid: None, cols: 1, rows: 1, swatch: Vec::new() });
     }
@@ -57,12 +57,17 @@ impl Editor {
         d.draw_rectangle_rec(PALETTE, ui::PANEL_BG);
         d.draw_line(324, 40, 324, 876, Color::new(150, 150, 150, 255));
         let mode = match (self.active, self.paint_mode) {
+            (LayerSel::Tile(TileLayer::Decoration), _) => "Decorations",
             (LayerSel::Entities, _) => "Entities",
             (_, PaintMode::Terrain) => "Terrain",
             (_, PaintMode::Tile) => "Tile",
         };
         text(d, &format!("PALETTE  ({mode})"), PALETTE.x + 8.0, PALETTE.y + 8.0, TEXT);
         match (self.active, self.paint_mode) {
+            (LayerSel::Tile(TileLayer::Decoration), _) => {
+                text(d, "Pick an image, then click in the room", PALETTE.x + 8.0, PALETTE.y + 32.0, TEXT_DIM);
+                self.draw_decoration_images(d, env, PALETTE.x + 8.0, PALETTE.y + 56.0);
+            }
             (LayerSel::Entities, _) => self.draw_entity_palette(d, env),
             (_, PaintMode::Terrain) => self.draw_terrain_palette(d, env),
             (_, PaintMode::Tile) => self.draw_tile_palette(d, env),
@@ -275,6 +280,31 @@ impl Editor {
         self.recent.truncate(10);
     }
 
+    fn draw_decoration_images(&mut self, d: &mut RaylibDrawHandle, env: &mut Env, x: f32, mut y: f32) {
+        let images = ops::decoration_images();
+        if images.is_empty() {
+            text(d, "No images in gfx/tiles/decorations", x, y, TEXT_DIM);
+        }
+        for id in images {
+            let rr = rect(PALETTE.x + 4.0, y, PALETTE.width - 8.0, 40.0);
+            let hover = self.ui.hover(rr);
+            row_highlight(d, rr, self.decoration_image == id, hover);
+            let ir = rect(x + 4.0, y + 4.0, 32.0, 32.0);
+            if let Some(tex) = env.textures.single_tile_in(id, tile_season(self.season)) {
+                let s = (ir.width / tex.width as f32).min(ir.height / tex.height as f32);
+                let r = rect(ir.x, ir.y, tex.width as f32 * s, tex.height as f32 * s);
+                d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), r, Vector2::zero(), 0.0, Color::WHITE);
+                text(d, &format!("{}x{}", tex.width, tex.height), x + 46.0, y + 24.0, TEXT_DIM);
+            }
+            text(d, split_id(id).1.as_str(), x + 46.0, y + 6.0, TEXT);
+            if hover && self.ui.inp.l_press {
+                self.decoration_image = id.to_owned();
+                self.set_tool(Tool::Brush);
+            }
+            y += 44.0;
+        }
+    }
+
     fn draw_entity_palette(&mut self, d: &mut RaylibDrawHandle, env: &mut Env) {
         let x = PALETTE.x + 8.0;
         let mut y = PALETTE.y + 32.0;
@@ -297,6 +327,14 @@ impl Editor {
                 EntityKind::DoorExit => {
                     draw_door_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255);
                     d.draw_rectangle_lines_ex(ir, 2.0, Color::new(255, 140, 0, 255));
+                }
+                EntityKind::Decoration => {
+                    if let Some(tex) = env.textures.single_tile_in(&self.decoration_image, tile_season(self.season)) {
+                        let s = (ir.width / tex.width as f32).min(ir.height / tex.height as f32);
+                        let r = rect(ir.x, ir.y, tex.width as f32 * s, tex.height as f32 * s);
+                        d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), r, Vector2::zero(), 0.0, Color::WHITE);
+                    }
+                    d.draw_rectangle_lines_ex(ir, 1.0, Color::new(120, 120, 120, 255));
                 }
             }
             text(d, kind.label(), x + 46.0, y + 14.0, TEXT);

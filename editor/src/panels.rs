@@ -221,7 +221,7 @@ impl Editor {
                 }
                 None => "empty".to_owned(),
             },
-            (Some((cx, cy)), None, Some(room)) => ops::entity_at(room, self.season, cx, cy)
+            (Some((cx, cy)), None, Some(room)) => ops::entity_at(room, self.season, cx, cy, self.is_decoration_layer())
                 .map(|i| room.entities.get(self.season)[i].id().to_owned())
                 .unwrap_or_else(|| "no entity".to_owned()),
             _ => "-".to_owned(),
@@ -236,7 +236,7 @@ impl Editor {
         }
         let tool = match (self.tool, self.active) {
             (Tool::Select, _) => "Select".to_owned(),
-            (Tool::Brush, LayerSel::Entities) => format!("Place {}", self.entity_kind.label()),
+            (Tool::Brush, _) if self.entity_mode() => format!("Place {}", self.entity_kind.label()),
             (Tool::Brush, _) => format!("Brush {0}x{0}", self.brush_size()),
             (Tool::Rect, _) => "Rectangle".to_owned(),
             (Tool::Fill, _) => "Fill".to_owned(),

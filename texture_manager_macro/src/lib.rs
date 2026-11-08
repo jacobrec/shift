@@ -241,7 +241,9 @@ fn build_folder_tree(
                 });
             } else {
                 if id.starts_with("tiles/") {
-                    check_square_size(&disk_path, &full_path, "single tile", texture_helpers::TILE_SIZE as u32, errors);
+                    if !id.starts_with("tiles/decorations/") {
+                        check_square_size(&disk_path, &full_path, "single tile", texture_helpers::TILE_SIZE as u32, errors);
+                    }
                     current_node.single_tiles.push(SingleTileEntry {
                         field_name: field_name.clone(),
                         id: id.clone(),

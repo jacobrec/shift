@@ -202,6 +202,7 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         ));
                     }
                 }
+                Entity::Decoration { .. } => {}
                 Entity::Exit { id, trigger, to_room, to_exit, .. } => {
                     let edge = exit_edge(room.width, room.height, e);
                     if *trigger == Trigger::Edge && edge.is_none() {

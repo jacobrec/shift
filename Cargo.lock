@@ -334,6 +334,7 @@ dependencies = [
  "level_format",
  "raylib",
  "screen_manager",
+ "texture_helpers",
  "wave_github_gameoff2025",
 ]
 
