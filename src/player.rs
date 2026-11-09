@@ -21,6 +21,9 @@ pub const ACTION_COOLDOWN: f32 = 0.075;
 pub const CORNER_CORRECTION_AMOUNT: i32 = 5;
 pub const WALLJUMP_DETECT_DISTANCE: f32 = 0.125;
 
+pub const ICE_ACCEL_FACTOR: f32 = 0.2;
+pub const ICE_FRICTION_FACTOR: f32 = 0.03;
+
 pub const BASE_HEIGHT: f32 = 2.0;
 pub const BASE_WIDTH: f32 = 2.0;
 
@@ -187,17 +190,23 @@ impl Player {
             speed *= WALLJUMP_EFFECT_STRENGTH;
         }
 
+        let on_ice = self.on_ground
+            && terrain.slippery_below(self.position.x, self.position.y, self.width, self.height);
+
         if !self.within_grace(self.wall_jumped_at, WALLJUMP_LOCK_TIME) {
             if input_dir.x != 0.0 {
-                self.velocity.x = Self::move_toward(self.velocity.x, input_dir.x * SPEED, speed);
-                if self.velocity.x.abs() < MIN_SPEED
+                let accel = if on_ice { speed * ICE_ACCEL_FACTOR } else { speed };
+                self.velocity.x = Self::move_toward(self.velocity.x, input_dir.x * SPEED, accel);
+                if !on_ice
+                    && self.velocity.x.abs() < MIN_SPEED
                     && self.velocity.x.signum() == input_dir.x.signum()
                 {
                     self.velocity.x = self.velocity.x.signum() * MIN_SPEED;
                 }
                 self.facing_dir = input_dir.x.signum() as i32;
             } else {
-                self.velocity.x = Self::move_toward(self.velocity.x, 0.0, speed);
+                let friction = if on_ice { speed * ICE_FRICTION_FACTOR } else { speed };
+                self.velocity.x = Self::move_toward(self.velocity.x, 0.0, friction);
             }
         }
         self.apply_movement_and_collision(dt, terrain);
