@@ -132,13 +132,5 @@ Room(
             to_room: "burrow",
             to_exit: "exit_01",
         ),
-        Decoration(
-            id: "decoration_01",
-            image: "tiles/decorations/picture_mountain",
-            x: 29,
-            y: 8,
-            w: 4,
-            h: 3,
-        ),
     ]),
 )

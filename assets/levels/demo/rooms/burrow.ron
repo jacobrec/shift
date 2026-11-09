@@ -162,5 +162,13 @@ Room(
             x: 21,
             y: 5,
         ),
+        Decoration(
+            id: "decoration_01",
+            image: "tiles/decorations/picture_mountain",
+            x: 26,
+            y: 5,
+            w: 4,
+            h: 3,
+        ),
     ]),
 )
