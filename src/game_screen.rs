@@ -1,5 +1,5 @@
 use crate::player::Player;
-use crate::render::{draw_carrot_on_tile, draw_sky, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{draw_backgrounds, draw_carrot_on_tile, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{Entity, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -271,15 +271,16 @@ impl Screen for GameScreen {
         d.clear_background(Color::new(12, 12, 18, 255));
 
         let ws = &ctx.world_state;
+        let ppw = pixels_per_world_unit();
+        let room_center = ws
+            .room()
+            .map_or(Vector2::zero(), |r| Vector2::new(r.width as f32 * ppw / 2.0, r.height as f32 * ppw / 2.0));
+        let from_center = self.camera.target - room_center;
+        draw_backgrounds(&mut d, &ctx.textures, sw, sh, from_center, ws.season);
         {
             let mut d2 = d.begin_mode2D(self.camera);
-            let ppw = pixels_per_world_unit();
             let visible = VisibleRect::from_camera(&self.camera, sw, sh);
             let mut shader = ctx.render_state.player_shader.borrow_mut();
-
-            if let Some(room) = ws.room() {
-                draw_sky(&mut d2, &ctx.textures, room.width as f32 * ppw, room.height as f32 * ppw, ws.season);
-            }
 
             let cache = ws.render_cache.as_ref();
             let layer = |d2: &mut RaylibMode2D<RaylibDrawHandle>, l: TileLayer| {
@@ -288,9 +289,22 @@ impl Screen for GameScreen {
                 }
             };
             if let Some(cache) = cache {
+                let off = from_center * (1.0 - BACKGROUND_PARALLAX);
+                let mut bg_cam = self.camera;
+                bg_cam.target -= off;
+                let bg_visible = VisibleRect::from_camera(&bg_cam, sw, sh);
                 let mut bg_shader = ctx.render_state.background_shader.borrow_mut();
-                let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
-                draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);
+                unsafe {
+                    raylib::ffi::rlPushMatrix();
+                    raylib::ffi::rlTranslatef(off.x, off.y, 0.0);
+                }
+                {
+                    let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
+                    draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, bg_visible, Color::WHITE);
+                }
+                unsafe {
+                    raylib::ffi::rlPopMatrix();
+                }
             }
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);

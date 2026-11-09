@@ -619,6 +619,19 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
         .chain(singles.iter().filter(|a| a.seasonal).map(|a| &a.id))
         .collect();
 
+    let background_fields = |season: &str| -> Vec<syn::Ident> {
+        let mut names: Vec<String> = root_node
+            .subfolders
+            .get("backgrounds")
+            .and_then(|n| n.subfolders.get(season))
+            .map(|n| n.textures.iter().map(|(field, _)| field.clone()).collect())
+            .unwrap_or_default();
+        names.sort_by(|a, b| b.cmp(a));
+        names.iter().map(|n| syn::Ident::new(n, proc_macro2::Span::call_site())).collect()
+    };
+    let summer_background_fields = background_fields("summer");
+    let winter_background_fields = background_fields("winter");
+
     let expanded = quote! {
         pub use texture_helpers::{
             Autotile, AutotileKind, AutotileSheetInfo, J11TileSet, J7TileSet, Neighbors, TileSeason,
@@ -648,6 +661,15 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
                 vec![
                     #((#ids, &#accesses as &dyn texture_helpers::Autotile)),*
                 ]
+            }
+
+            /// Every image in `backgrounds/<season>`, furthest layer first. Files are ordered by name,
+            /// descending, so Photoshop-style exports (`Layer_0000_9` in front, `Layer_0011_0` at the back) work as-is.
+            pub fn background_layers_in(&self, season: texture_helpers::TileSeason) -> Vec<&Texture2D> {
+                match season {
+                    texture_helpers::TileSeason::Summer => vec![#(&self.backgrounds.summer.#summer_background_fields),*],
+                    texture_helpers::TileSeason::Winter => vec![#(&self.backgrounds.winter.#winter_background_fields),*],
+                }
             }
 
             pub fn single_tile(&self, id: &str) -> Option<&Texture2D> {

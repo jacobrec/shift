@@ -307,13 +307,42 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
-pub fn draw_sky(d: &mut impl RaylibDraw, textures: &TextureManager, w: f32, h: f32, season: Season) {
-    let tex = &textures.backgrounds.partlycloudy;
+pub const SKY_PARALLAX: f32 = 0.1;
+pub const BACKGROUND_PARALLAX: f32 = 0.9;
+
+pub fn background_parallax(index: usize, count: usize) -> f32 {
+    if count < 2 {
+        return SKY_PARALLAX;
+    }
+    SKY_PARALLAX + (BACKGROUND_PARALLAX - SKY_PARALLAX) * index as f32 / (count - 1) as f32
+}
+
+pub fn draw_backgrounds(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    screen_w: f32,
+    screen_h: f32,
+    from_center: Vector2,
+    season: Season,
+) {
+    let layers = textures.background_layers_in(tile_season(season));
+    for (i, tex) in layers.iter().enumerate() {
+        let pan = from_center * background_parallax(i, layers.len());
+        draw_background_layer(d, tex, screen_w, screen_h, pan);
+    }
+}
+
+fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan: Vector2) {
     let (tw, th) = (tex.width as f32, tex.height as f32);
-    let scale = (w / tw).max(h / th);
-    let (sw, sh) = (w / scale, h / scale);
-    let src = Rectangle::new((tw - sw) / 2.0, (th - sh) / 2.0, sw, sh);
-    d.draw_texture_pro(tex, src, Rectangle::new(0.0, 0.0, w, h), Vector2::zero(), 0.0, Color::WHITE);
+    let scale = (screen_w / tw).max(screen_h / th) * 1.15;
+    let (iw, ih) = (tw * scale, th * scale);
+    let y = ((screen_h - ih) - pan.y).clamp(screen_h - ih, 0.0);
+    let mut x = ((screen_w - iw) / 2.0 - pan.x).rem_euclid(iw) - iw;
+    let src = Rectangle::new(0.0, 0.0, tw, th);
+    while x < screen_w {
+        d.draw_texture_pro(tex, src, Rectangle::new(x.floor(), y.floor(), iw.ceil() + 1.0, ih.ceil()), Vector2::zero(), 0.0, Color::WHITE);
+        x += iw;
+    }
 }
 
 pub fn draw_decoration_px(
