@@ -80,6 +80,7 @@ pub struct GameContext {
 
 pub struct GameRenderState {
     pub player_shader: RefCell<Shader>,
+    pub background_shader: RefCell<Shader>,
     pub shader_locs: ShaderLocs,
 }
 
@@ -105,6 +106,12 @@ impl GameContext {
             Some("shaders/playerShader.frag"),
         );
 
+        let background_shader = rl.load_shader(
+            thread,
+            Some("shaders/playerShader.vert"),
+            Some("shaders/backgroundShader.frag"),
+        );
+
         let shader_locs = ShaderLocs {
             original_0: player_shader.get_shader_location("original_0"),
             replace_0: player_shader.get_shader_location("replace_0"),
@@ -118,6 +125,7 @@ impl GameContext {
             textures,
             render_state: GameRenderState {
                 player_shader: RefCell::new(player_shader),
+                background_shader: RefCell::new(background_shader),
                 shader_locs,
             },
             controller: Controller::new(),

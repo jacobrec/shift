@@ -1,7 +1,7 @@
 use crate::player::Player;
-use crate::render::{draw_carrot_on_tile, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{draw_carrot_on_tile, draw_sky, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, Season, TileLayer, Trigger};
+use level_format::{Entity, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -278,11 +278,7 @@ impl Screen for GameScreen {
             let mut shader = ctx.render_state.player_shader.borrow_mut();
 
             if let Some(room) = ws.room() {
-                let sky = match ws.season {
-                    Season::Summer => Color::new(135, 206, 235, 255),
-                    Season::Winter => Color::new(170, 190, 215, 255),
-                };
-                d2.draw_rectangle(0, 0, (room.width as f32 * ppw) as i32, (room.height as f32 * ppw) as i32, sky);
+                draw_sky(&mut d2, &ctx.textures, room.width as f32 * ppw, room.height as f32 * ppw, ws.season);
             }
 
             let cache = ws.render_cache.as_ref();
@@ -291,7 +287,11 @@ impl Screen for GameScreen {
                     draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
                 }
             };
-            layer(&mut d2, TileLayer::Background);
+            if let Some(cache) = cache {
+                let mut bg_shader = ctx.render_state.background_shader.borrow_mut();
+                let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
+                draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);
+            }
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
             draw_decorations(&mut d2, ctx);

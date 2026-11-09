@@ -307,6 +307,15 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
+pub fn draw_sky(d: &mut impl RaylibDraw, textures: &TextureManager, w: f32, h: f32, season: Season) {
+    let tex = &textures.backgrounds.partlycloudy;
+    let (tw, th) = (tex.width as f32, tex.height as f32);
+    let scale = (w / tw).max(h / th);
+    let (sw, sh) = (w / scale, h / scale);
+    let src = Rectangle::new((tw - sw) / 2.0, (th - sh) / 2.0, sw, sh);
+    d.draw_texture_pro(tex, src, Rectangle::new(0.0, 0.0, w, h), Vector2::zero(), 0.0, Color::WHITE);
+}
+
 pub fn draw_decoration_px(
     d: &mut impl RaylibDraw,
     textures: &TextureManager,
