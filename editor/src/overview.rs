@@ -9,7 +9,6 @@ pub const AREA: Rectangle = Rectangle { x: 0.0, y: 40.0, width: 1600.0, height: 
 const TOOLBAR: Rectangle = Rectangle { x: 8.0, y: 48.0, width: 900.0, height: 30.0 };
 const DOUBLE_CLICK: f64 = 0.4;
 
-const COLUMN_GAP: f32 = 8.0;
 const ROW_GAP: f32 = 6.0;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -26,65 +25,6 @@ struct AlignLink {
     pub a_c: (f32, f32),
     pub b: String,
     pub b_c: (f32, f32),
-}
-
-fn bfs_levels(nodes: &[Node], edges: &[(String, String)], start: &str) -> Vec<Vec<String>> {
-    let mut adj: BTreeMap<&str, Vec<&str>> = nodes.iter().map(|n| (n.id.as_str(), Vec::new())).collect();
-    for (a, b) in edges {
-        if adj.contains_key(a.as_str()) && adj.contains_key(b.as_str()) && a != b {
-            adj.get_mut(a.as_str()).map(|v| v.push(b.as_str()));
-            adj.get_mut(b.as_str()).map(|v| v.push(a.as_str()));
-        }
-    }
-    let mut seen: BTreeMap<&str, bool> = nodes.iter().map(|n| (n.id.as_str(), false)).collect();
-    let mut roots: Vec<&str> = Vec::new();
-    if seen.contains_key(start) {
-        roots.push(start);
-    }
-    roots.extend(nodes.iter().map(|n| n.id.as_str()).filter(|id| *id != start));
-    let mut levels: Vec<Vec<String>> = Vec::new();
-    for root in roots {
-        if seen[root] {
-            continue;
-        }
-        let base = levels.len();
-        seen.insert(root, true);
-        let mut q = VecDeque::from([(root, 0usize)]);
-        while let Some((id, depth)) = q.pop_front() {
-            while levels.len() <= base + depth {
-                levels.push(Vec::new());
-            }
-            levels[base + depth].push(id.to_owned());
-            let mut next = adj[id].clone();
-            next.sort_unstable();
-            next.dedup();
-            for n in next {
-                if !seen[n] {
-                    seen.insert(n, true);
-                    q.push_back((n, depth + 1));
-                }
-            }
-        }
-    }
-    levels
-}
-
-fn auto_layout(nodes: &[Node], edges: &[(String, String)], start: &str) -> BTreeMap<String, (f32, f32)> {
-    let size: BTreeMap<&str, (f32, f32)> = nodes.iter().map(|n| (n.id.as_str(), (n.w, n.h))).collect();
-    let mut out = BTreeMap::new();
-    let mut x = 0.0;
-    for level in bfs_levels(nodes, edges, start) {
-        let mut y = 0.0;
-        let mut col_w: f32 = 0.0;
-        for id in &level {
-            let (w, h) = size[id.as_str()];
-            out.insert(id.clone(), (x, y));
-            y += h + ROW_GAP;
-            col_w = col_w.max(w);
-        }
-        x += col_w + COLUMN_GAP;
-    }
-    out
 }
 
 fn bounds(nodes: &[Node], pos: &BTreeMap<String, (f32, f32)>) -> Option<(f32, f32, f32, f32)> {
@@ -175,7 +115,6 @@ pub fn allows(id: ActionId) -> bool {
 #[derive(Clone, Debug)]
 enum OvDrag {
     Pan,
-    Node { id: String, grab: (f32, f32), moved: bool },
 }
 
 pub struct OverviewState {
@@ -198,18 +137,6 @@ fn nodes_of(data: &LevelData) -> Vec<Node> {
     data.rooms.iter().map(|(id, r)| Node { id: id.clone(), w: r.width as f32, h: r.height as f32 }).collect()
 }
 
-fn edges_of(data: &LevelData) -> Vec<(String, String)> {
-    let exits = |id: &String, room: &Room| {
-        ops::all_entities(room)
-            .filter_map(|e| match e {
-                Entity::Exit { to_room, .. } if data.rooms.contains_key(to_room) => Some((id.clone(), to_room.clone())),
-                _ => None,
-            })
-            .collect::<Vec<_>>()
-    };
-    data.rooms.iter().flat_map(|(id, room)| exits(id, room)).collect()
-}
-
 fn start_of(data: &LevelData) -> String {
     if data.rooms.contains_key(&data.level.start_room) {
         data.level.start_room.clone()
@@ -219,27 +146,26 @@ fn start_of(data: &LevelData) -> String {
 }
 
 pub fn positions(data: &LevelData) -> BTreeMap<String, (f32, f32)> {
-    let nodes = nodes_of(data);
-    let edges = edges_of(data);
-    let start = start_of(data);
-    let saved: BTreeMap<String, (f32, f32)> =
-        data.overview.positions.iter().filter(|(id, _)| data.rooms.contains_key(*id)).map(|(k, v)| (k.clone(), *v)).collect();
-    if saved.is_empty() {
-        return auto_layout(&nodes, &edges, &start);
-    }
-    let mut out = saved.clone();
-    let missing: Vec<Node> = nodes.iter().filter(|n| !saved.contains_key(&n.id)).cloned().collect();
-    if !missing.is_empty() {
-        let auto = auto_layout(&missing, &edges, &start);
-        let below = bounds(&nodes, &saved).map_or(0.0, |b| b.3 + ROW_GAP);
-        let top = auto.values().map(|p| p.1).fold(f32::MAX, f32::min);
-        let left = bounds(&nodes, &saved).map_or(0.0, |b| b.0);
-        let lx = auto.values().map(|p| p.0).fold(f32::MAX, f32::min);
-        for (id, (x, y)) in auto {
-            out.insert(id, (x - lx + left, y - top + below));
+    let mut links: Vec<AlignLink> = Vec::new();
+    for (id, room) in &data.rooms {
+        for e in ops::all_entities(room) {
+            let Entity::Exit { to_room, to_exit, .. } = e else { continue };
+            let Some(target) = data.rooms.get(to_room) else { continue };
+            let Some(t) = ops::all_entities(target).find(|t| t.is_exit() && t.id() == to_exit) else { continue };
+            let c = |e: &Entity| {
+                let (x, y, w, h) = e.rect();
+                (x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0)
+            };
+            links.push(AlignLink {
+                a: id.clone(),
+                a_edge: exit_edge(room.width, room.height, e),
+                a_c: c(e),
+                b: to_room.clone(),
+                b_c: c(t),
+            });
         }
     }
-    out
+    aligned_layout(&nodes_of(data), &links, &start_of(data))
 }
 
 fn exit_center(room: &Room, pos: (f32, f32), e: &Entity) -> (f32, f32) {
@@ -288,11 +214,6 @@ impl Editor {
             .map(|(id, _)| id.clone())
     }
 
-    fn ov_freeze(&self, env: &mut Env) {
-        let pos = positions(&env.ws.level);
-        env.ws.level.overview.positions = pos;
-    }
-
     pub(super) fn overview_input(&mut self, env: &mut Env) {
         let inp = self.ui.inp.clone();
         let over = self.ui.active() && ui::contains(AREA, inp.mouse) && !ui::contains(TOOLBAR, inp.mouse);
@@ -305,24 +226,6 @@ impl Editor {
                     self.ov.cy -= inp.delta.y / self.ov.zoom;
                 } else {
                     self.ov.drag = None;
-                }
-                return;
-            }
-            Some(OvDrag::Node { id, grab, moved }) => {
-                if inp.l_down {
-                    let w = self.ov_to_world(inp.mouse);
-                    let target = ((w.0 - grab.0).round(), (w.1 - grab.1).round());
-                    let current = pos.get(&id).copied();
-                    if current != Some(target) {
-                        if !moved {
-                            self.ov_freeze(env);
-                        }
-                        env.ws.level.overview.positions.insert(id.clone(), target);
-                        self.ov.drag = Some(OvDrag::Node { id, grab, moved: true });
-                    }
-                } else {
-                    self.ov.drag = None;
-                    self.commit_edit(env, false);
                 }
                 return;
             }
@@ -351,48 +254,12 @@ impl Editor {
                         self.goto_room(env, &id, None);
                         return;
                     }
-                    self.ov.last_click = Some((id.clone(), inp.time));
-                    let w = self.ov_to_world(inp.mouse);
-                    let p = pos.get(&id).copied().unwrap_or((0.0, 0.0));
-                    self.begin_edit(env, format!("move room {id} in the overview"));
-                    self.touch_meta(env);
-                    self.ov.drag = Some(OvDrag::Node { id, grab: (w.0 - p.0, w.1 - p.1), moved: false });
+                    self.ov.last_click = Some((id, inp.time));
+                    self.ov.drag = Some(OvDrag::Pan);
                 }
                 None => self.ov.drag = Some(OvDrag::Pan),
             }
         }
-    }
-
-    fn ov_set_layout(&mut self, env: &mut Env, label: &str, layout: Option<BTreeMap<String, (f32, f32)>>) {
-        self.begin_edit(env, label);
-        self.touch_meta(env);
-        env.ws.level.overview.positions = layout.unwrap_or_default();
-        self.commit_edit(env, false);
-        self.ov_fit(env);
-    }
-
-    fn aligned_positions(&self, env: &Env) -> BTreeMap<String, (f32, f32)> {
-        let data = &env.ws.level;
-        let mut links: Vec<AlignLink> = Vec::new();
-        for (id, room) in &data.rooms {
-            for e in room.entities.get(self.season) {
-                let Entity::Exit { to_room, to_exit, .. } = e else { continue };
-                let Some(target) = data.rooms.get(to_room) else { continue };
-                let Some(t) = target.entities.get(self.season).iter().find(|t| t.is_exit() && t.id() == to_exit) else { continue };
-                let c = |e: &Entity| {
-                    let (x, y, w, h) = e.rect();
-                    (x as f32 + w as f32 / 2.0, y as f32 + h as f32 / 2.0)
-                };
-                links.push(AlignLink {
-                    a: id.clone(),
-                    a_edge: exit_edge(room.width, room.height, e),
-                    a_c: c(e),
-                    b: to_room.clone(),
-                    b_c: c(t),
-                });
-            }
-        }
-        aligned_layout(&nodes_of(data), &links, &start_of(data))
     }
 
     pub(super) fn draw_overview(&mut self, d: &mut RaylibDrawHandle, env: &mut Env) {
@@ -459,21 +326,7 @@ impl Editor {
         ui::unclip();
 
         d.draw_rectangle_rec(TOOLBAR, Color::new(236, 236, 236, 235));
-        let (fit, auto, aligned) = (rect(12.0, 51.0, 80.0, 24.0), rect(98.0, 51.0, 120.0, 24.0), rect(224.0, 51.0, 130.0, 24.0));
-        if self.ui.button(d, fit, "Fit", true) {
-            self.ov_fit(env);
-        }
-        self.ui.tip(fit, "Fit every room in view (Ctrl+0)");
-        if self.ui.button(d, auto, "Auto layout", true) {
-            self.ov_set_layout(env, "auto layout", None);
-        }
-        self.ui.tip(auto, "Forget the saved positions and lay rooms out from the start room");
-        if self.ui.button(d, aligned, "Aligned layout", true) {
-            let layout = self.aligned_positions(env);
-            self.ov_set_layout(env, "aligned layout", Some(layout));
-        }
-        self.ui.tip(aligned, "Place rooms so linked edge exits line up");
-        text(d, "Drag rooms to arrange   Double-click: open   Wheel: zoom   M / Esc: back", 364.0, 58.0, TEXT);
+        text(d, "Rooms are aligned by their linked exits   Drag: pan   Double-click: open   Wheel: zoom   M / Esc: back", 16.0, 58.0, TEXT);
         let ly = AREA.y + AREA.height - 24.0;
         d.draw_rectangle(8, ly as i32 - 4, 520, 22, Color::new(236, 236, 236, 235));
         d.draw_line_ex(Vector2::new(14.0, ly + 7.0), Vector2::new(44.0, ly + 7.0), 2.0, LINK_OK);

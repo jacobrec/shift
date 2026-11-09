@@ -322,19 +322,23 @@ pub fn draw_backgrounds(
     textures: &TextureManager,
     screen_w: f32,
     screen_h: f32,
-    from_center: Vector2,
+    from_center_x: f32,
+    rise: f32,
     season: Season,
+    pixel_scale: f32,
+    zoom: f32,
 ) {
     let layers = textures.background_layers_in(tile_season(season));
     for (i, tex) in layers.iter().enumerate() {
-        let pan = from_center * background_parallax(i, layers.len());
-        draw_background_layer(d, tex, screen_w, screen_h, pan);
+        let f = background_parallax(i, layers.len());
+        let pan = Vector2::new(from_center_x * f, -rise * f * zoom);
+        draw_background_layer(d, tex, screen_w, screen_h, pan, pixel_scale);
     }
 }
 
-fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan: Vector2) {
+fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan: Vector2, pixel_scale: f32) {
     let (tw, th) = (tex.width as f32, tex.height as f32);
-    let scale = (screen_w / tw).max(screen_h / th) * 1.15;
+    let scale = pixel_scale.max(screen_w / tw).max(screen_h / th);
     let (iw, ih) = (tw * scale, th * scale);
     let y = ((screen_h - ih) - pan.y).clamp(screen_h - ih, 0.0);
     let mut x = ((screen_w - iw) / 2.0 - pan.x).rem_euclid(iw) - iw;

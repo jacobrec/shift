@@ -126,6 +126,7 @@ pub struct WorldState {
     pub render_dirty: bool,
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
+    pub ground_offsets: std::collections::BTreeMap<String, i32>,
 
     transition: Transition,
     flash: f32,
@@ -203,6 +204,7 @@ impl WorldState {
             render_dirty: true,
             camera_snap: true,
             room_banner: None,
+            ground_offsets: std::collections::BTreeMap::new(),
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -219,6 +221,10 @@ impl WorldState {
     pub fn player_room_pos(&self) -> (f32, f32) {
         let h = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
         (self.player.position.x, h - self.player.position.y - self.player.height)
+    }
+
+    pub fn room_ground_offset(&self) -> i32 {
+        self.ground_offsets.get(&self.room_id).copied().unwrap_or(0)
     }
 
     pub fn entities(&self) -> &[Entity] {
@@ -305,6 +311,7 @@ impl WorldState {
     }
 
     fn rebuild_terrain(&mut self) {
+        self.ground_offsets = level_format::ground_offsets(&self.level.rooms);
         self.terrain = match self.level.rooms.get(&self.room_id) {
             Some(room) => Terrain::from_room(room, self.season, &self.overrides),
             None => Terrain::empty(0, 0),

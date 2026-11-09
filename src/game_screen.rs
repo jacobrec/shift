@@ -182,6 +182,22 @@ fn player_center_px(ctx: &GameContext) -> (f32, f32) {
     (p.position.x * pixels_per_world_unit(), p.position.y * pixels_per_world_unit())
 }
 
+fn clamp_to_room(camera: &Camera2D, ctx: &GameContext, target: Vector2) -> Vector2 {
+    let Some(room) = ctx.world_state.room() else { return target };
+    let ppw = pixels_per_world_unit();
+    let clamp_axis = |v: f32, room_px: f32, half_view: f32| {
+        if room_px <= half_view * 2.0 {
+            room_px / 2.0
+        } else {
+            v.clamp(half_view, room_px - half_view)
+        }
+    };
+    Vector2::new(
+        clamp_axis(target.x, room.width as f32 * ppw, camera.offset.x / camera.zoom),
+        clamp_axis(target.y, room.height as f32 * ppw, camera.offset.y / camera.zoom),
+    )
+}
+
 impl GameScreen {
     pub fn new(ctx: &GameContext) -> Self {
         let (x, y) = player_center_px(ctx);
@@ -190,7 +206,7 @@ impl GameScreen {
                 target: Vector2::new(x, y),
                 offset: Vector2::new(800.0, 450.0),
                 rotation: 0.0,
-                zoom: 1.0,
+                zoom: 2.0,
             },
             camera_velocity: Vector2::zero(),
             screen_width: 1600.0,
@@ -253,13 +269,16 @@ impl Screen for GameScreen {
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
 
-        let (tx, ty) = player_center_px(ctx);
+        let (px, py) = player_center_px(ctx);
+        let wanted = clamp_to_room(&self.camera, ctx, Vector2::new(px, py));
+        let (tx, ty) = (wanted.x, wanted.y);
         if ctx.world_state.camera_snap {
             ctx.world_state.camera_snap = false;
             self.camera.target = Vector2::new(tx, ty);
             self.camera_velocity = Vector2::zero();
         }
         smooth_camera_to_target(&mut self.camera, &mut self.camera_velocity, tx, ty, dt, 0.12);
+        self.camera.target = clamp_to_room(&self.camera, ctx, self.camera.target);
 
         ScreenCommand::None
     }
@@ -276,7 +295,20 @@ impl Screen for GameScreen {
             .room()
             .map_or(Vector2::zero(), |r| Vector2::new(r.width as f32 * ppw / 2.0, r.height as f32 * ppw / 2.0));
         let from_center = self.camera.target - room_center;
-        draw_backgrounds(&mut d, &ctx.textures, sw, sh, from_center, ws.season);
+        let room_h_px = ws.room().map_or(0.0, |r| r.height as f32 * ppw);
+        let height_above_ground = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y;
+        let rise = height_above_ground - self.camera.offset.y / self.camera.zoom;
+        draw_backgrounds(
+            &mut d,
+            &ctx.textures,
+            sw,
+            sh,
+            from_center.x,
+            rise,
+            ws.season,
+            ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
+            self.camera.zoom,
+        );
         {
             let mut d2 = d.begin_mode2D(self.camera);
             let visible = VisibleRect::from_camera(&self.camera, sw, sh);
