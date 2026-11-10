@@ -21,6 +21,8 @@ pub const ACTION_COOLDOWN: f32 = 0.075;
 pub const CORNER_CORRECTION_AMOUNT: i32 = 5;
 pub const WALLJUMP_DETECT_DISTANCE: f32 = 0.125;
 
+pub const ICE_WALLSLIDE_FRICTION: f32 = 0.999;
+pub const ICE_WALLJUMP_REDUCTION: f32 = 0.2;
 pub const ICE_ACCEL_FACTOR: f32 = 0.2;
 pub const ICE_FRICTION_FACTOR: f32 = 0.03;
 
@@ -112,7 +114,8 @@ impl Player {
         self.is_sliding = false;
         if on_wall && self.velocity.y > 0.0 {
             self.is_sliding = true;
-            self.velocity.y *= WALLSLIDE_FRICTION;
+            let friction = if self.check_wall_slippery(terrain) { ICE_WALLSLIDE_FRICTION } else { WALLSLIDE_FRICTION };
+            self.velocity.y *= friction;
         }
 
         if jump_pressed || self.within_grace(self.try_jumped_at, JUMP_BUFFER_TIME) {
@@ -123,9 +126,10 @@ impl Player {
                 self.jump(1.0);
             } else if on_wall && !self.within_grace(self.last_action_at, ACTION_COOLDOWN) {
                 self.last_action_at = self.time;
-                self.velocity.y = JUMP_VELOCITY;
+                let strength = if self.check_wall_slippery(terrain) { ICE_WALLJUMP_REDUCTION } else { 1.0 };
+                self.velocity.y = JUMP_VELOCITY * strength;
                 self.velocity.x =
-                    JUMP_VELOCITY * self.facing_dir as f32 * WALLJUMP_X_RELATIVE_STRENGTH;
+                    JUMP_VELOCITY * self.facing_dir as f32 * WALLJUMP_X_RELATIVE_STRENGTH * strength;
                 self.facing_dir *= -1;
                 self.try_jumped_at = 0.0;
                 self.wall_jumped_at = self.time;
@@ -300,6 +304,17 @@ impl Player {
                 self.height - 2.0 * y_buf,
             )
             .is_some()
+    }
+
+    fn check_wall_slippery(&self, terrain: &Terrain) -> bool {
+        let buffer = WALLJUMP_DETECT_DISTANCE;
+        let y_buf = 0.0001;
+        terrain.overlaps_slippery(
+            self.position.x + buffer * self.facing_dir as f32,
+            self.position.y - y_buf,
+            self.width,
+            self.height - 2.0 * y_buf,
+        )
     }
 
     fn jump(&mut self, strength_mod: f32) {

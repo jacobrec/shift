@@ -75,6 +75,24 @@ impl Terrain {
         })
     }
 
+    pub fn overlaps_slippery(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let (x1, y1) = (x + w, y + h);
+        for cy in y.floor() as i32..=y1.floor() as i32 {
+            for cx in x.floor() as i32..=x1.floor() as i32 {
+                if cx >= 0
+                    && cx < self.width
+                    && cy >= 0
+                    && cy < self.height
+                    && self.slippery[(cy * self.width + cx) as usize]
+                    && self.tiles[(cy * self.width + cx) as usize] == Tile::Solid
+                {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     pub fn solid_terrain_at(&self, x: i32, y: i32) -> bool {
         self.at(x, y) == Tile::Solid
     }
