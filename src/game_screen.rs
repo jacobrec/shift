@@ -341,10 +341,10 @@ impl Screen for GameScreen {
                     raylib::ffi::rlPopMatrix();
                 }
             }
+            draw_entities(&mut d2, ctx);
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
             draw_decorations(&mut d2, ctx);
-            draw_entities(&mut d2, ctx);
             render_player(
                 &mut d2,
                 &ws.player,
