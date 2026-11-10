@@ -307,8 +307,8 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
-pub const SKY_PARALLAX: f32 = 0.1;
-pub const BACKGROUND_PARALLAX: f32 = 0.9;
+pub const SKY_PARALLAX: f32 = 0.3;
+pub const BACKGROUND_PARALLAX: f32 = 0.95;
 
 pub fn background_parallax(index: usize, count: usize) -> f32 {
     if count < 2 {
