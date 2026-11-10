@@ -7,7 +7,7 @@ Room(
             '#': Fixed("tiles/spikes", 0, 0),
             '%': Rotated("tiles/spikes", 0, 0, 1),
             '&': Rotated("tiles/spikes", 0, 0, 3),
-            'S': Auto("tiles/stone_tile"),
+            'S': Auto("tiles/stone"),
             'g': Auto("tiles/grass"),
             's': Auto("tiles/spikes"),
         },

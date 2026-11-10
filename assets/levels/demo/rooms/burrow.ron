@@ -31,7 +31,7 @@ Room(
         ),
         winter: Tiles(
             legend: {
-                's': Auto("tiles/snow_tile"),
+                's': Auto("tiles/snow"),
             },
             rows: [
                 "............................................",
@@ -60,7 +60,7 @@ Room(
     midground: PerSeason(
         summer: Tiles(
             legend: {
-                'd': Auto("tiles/dirt_tile"),
+                'd': Auto("tiles/dirt"),
             },
             rows: [
                 "dddddddddddddddddddddddddddddddddddddddd..dd",
@@ -87,8 +87,8 @@ Room(
         ),
         winter: Tiles(
             legend: {
-                'd': Auto("tiles/dirt_tile"),
-                's': Auto("tiles/snow_tile"),
+                'd': Auto("tiles/dirt"),
+                's': Auto("tiles/snow"),
             },
             rows: [
                 "ddddddddddddddddddddddddddddddddddddddddssdd",
