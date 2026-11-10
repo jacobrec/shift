@@ -155,6 +155,7 @@ pub struct Editor {
     pub tool: Tool,
     prev_tool: Option<Tool>,
     pub paint_mode: PaintMode,
+    pub tile_rotation: u8,
     pub brush_size_idx: usize,
 
     pub tilesets: Vec<TilesetEntry>,
@@ -233,6 +234,7 @@ impl Editor {
             tool: Tool::Brush,
             prev_tool: None,
             paint_mode: PaintMode::Terrain,
+            tile_rotation: 0,
             brush_size_idx: 0,
             tilesets,
             terrain_sel,
@@ -674,6 +676,7 @@ impl Editor {
     pub fn action_enabled(&self, id: ActionId, env: &Env) -> bool {
         let tile_layer = self.active.tile().is_some();
         match id {
+            ActionId::RotateTile => self.rotation_available(),
             ActionId::Undo => self.history.undo_label().is_some(),
             ActionId::Redo => self.history.redo_label().is_some(),
             ActionId::ToolEyedropper
@@ -742,6 +745,7 @@ impl Editor {
                 };
                 self.preview = None;
             }
+            ActionId::RotateTile => self.rotate_by(1),
             ActionId::BrushSmaller => self.brush_size_idx = self.brush_size_idx.saturating_sub(1),
             ActionId::BrushBigger => self.brush_size_idx = (self.brush_size_idx + 1).min(BRUSH_SIZES.len() - 1),
             ActionId::LayerActivate(i) => self.activate_layer(i as usize),

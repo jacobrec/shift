@@ -66,7 +66,7 @@ impl Editor {
         }
     }
 
-    fn zoom_step(&mut self, up: bool, around: Vector2) {
+    pub(super) fn zoom_step(&mut self, up: bool, around: Vector2) {
         let (rx, ry) = self.to_room(around.x, around.y);
         let next = if up {
             ZOOMS.iter().copied().find(|z| *z > self.zoom + 0.01).unwrap_or(64.0)
@@ -94,17 +94,37 @@ impl Editor {
         }
     }
 
+    pub fn terrain_is_single(&self) -> bool {
+        self.terrain_sel
+            .as_deref()
+            .and_then(|id| self.tilesets.iter().find(|t| t.id == id))
+            .is_some_and(|t| t.autotile_grid.is_none())
+    }
+
+    pub fn rotation_available(&self) -> bool {
+        self.active.tile().is_some() && (self.paint_mode == PaintMode::Tile || self.terrain_is_single())
+    }
+
+    pub fn rotate_by(&mut self, quarter_turns: u8) {
+        self.tile_rotation = (self.tile_rotation + quarter_turns) % 4;
+        self.preview = None;
+        self.say(&format!("Tile rotation: {} degrees", self.tile_rotation as i32 * 90));
+    }
+
     pub fn paint_cell(&self) -> Result<Cell, &'static str> {
         match self.paint_mode {
-            PaintMode::Terrain => self
-                .terrain_sel
-                .clone()
-                .map(Cell::Auto)
-                .ok_or("Pick a tileset in the palette first"),
+            PaintMode::Terrain => {
+                let id = self.terrain_sel.clone().ok_or("Pick a tileset in the palette first")?;
+                if self.terrain_is_single() {
+                    Ok(Cell::fixed(id, 0, 0, self.tile_rotation))
+                } else {
+                    Ok(Cell::Auto(id))
+                }
+            }
             PaintMode::Tile => {
                 let (col, row) = self.tile_sel.ok_or("Pick a tile in the palette first")?;
                 let t = self.tilesets.get(self.tile_sheet).ok_or("No tilesets found")?;
-                Ok(Cell::Fixed(t.id.clone(), col, row))
+                Ok(Cell::fixed(t.id.clone(), col, row, self.tile_rotation))
             }
         }
     }
@@ -233,7 +253,9 @@ impl Editor {
                 self.say(&format!("Picked {id} (terrain)"));
                 self.terrain_sel = Some(id);
             }
-            Some(Cell::Fixed(id, col, row)) => {
+            Some(cell @ (Cell::Fixed(..) | Cell::Rotated(..))) => {
+                let (id, (col, row)) = (cell.tileset().to_owned(), cell.fixed_pos().unwrap_or((0, 0)));
+                self.tile_rotation = cell.rotation();
                 self.paint_mode = PaintMode::Tile;
                 if let Some(i) = self.tilesets.iter().position(|t| t.id == id) {
                     self.tile_sheet = i;
@@ -420,8 +442,8 @@ impl Editor {
         if !over {
             return;
         }
-        if inp.wheel != 0.0 {
-            self.zoom_step(inp.wheel > 0.0, inp.mouse);
+        if inp.wheel != 0.0 && self.rotation_available() {
+            self.rotate_by(if inp.wheel > 0.0 { 1 } else { 3 });
         }
         if inp.m_press || (inp.space_down && inp.l_press) {
             self.drag = Drag::Pan { middle: inp.m_press };

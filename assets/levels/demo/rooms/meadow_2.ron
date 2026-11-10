@@ -126,5 +126,15 @@ Room(
             x: 3,
             y: 21,
         ),
+        Exit(
+            id: "exit_01",
+            trigger: Edge,
+            x: 63,
+            y: 3,
+            w: 1,
+            h: 4,
+            to_room: "waterfall_1",
+            to_exit: "exit_02",
+        ),
     ]),
 )

@@ -219,6 +219,9 @@ impl Editor {
                 Some(level_format::Cell::Fixed(id, c, r)) => {
                     format!("{} - Fixed ({c}, {r})", id.rsplit('/').next().unwrap_or(id))
                 }
+                Some(level_format::Cell::Rotated(id, c, r, q)) => {
+                    format!("{} - Fixed ({c}, {r}) rotated {}", id.rsplit('/').next().unwrap_or(id), *q as i32 * 90)
+                }
                 None => "empty".to_owned(),
             },
             (Some((cx, cy)), None, Some(room)) => ops::entity_at(room, self.season, cx, cy, self.is_decoration_layer())
@@ -246,13 +249,26 @@ impl Editor {
         let mode = if self.active.tile().is_some() {
             match self.paint_mode {
                 PaintMode::Terrain => " - Terrain",
+                PaintMode::Tile if self.tile_rotation != 0 => " - Tile (rotated)",
                 PaintMode::Tile => " - Tile",
             }
         } else {
             ""
         };
         seg(d, &mut x, &format!("{tool}{mode}"), TEXT, 190.0);
-        seg(d, &mut x, &format!("{} px", self.zoom.round() as i32), TEXT, 70.0);
+        let (zout, zin) = (rect(x, y - 3.0, 22.0, 18.0), rect(x + 92.0, y - 3.0, 22.0, 18.0));
+        let center = Vector2::new(CANVAS.x + CANVAS.width / 2.0, CANVAS.y + CANVAS.height / 2.0);
+        if self.ui.button(d, zout, "-", true) {
+            self.zoom_step(false, center);
+        }
+        self.ui.tip(zout, "Zoom out");
+        text(d, &format!("{} px", self.zoom.round() as i32), x + 28.0, y, TEXT);
+        if self.ui.button(d, zin, "+", true) {
+            self.zoom_step(true, center);
+        }
+        self.ui.tip(zin, "Zoom in");
+        x += 126.0;
+        d.draw_line((x - 8.0) as i32, 880, (x - 8.0) as i32, 896, Color::new(170, 170, 170, 255));
         if let Some((msg, t0)) = &self.message {
             let age = self.ui.inp.time - t0;
             if age < 3.0 {

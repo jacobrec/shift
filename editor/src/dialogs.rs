@@ -423,7 +423,7 @@ impl Editor {
         y += 22.0;
         for line in [
             "Left: tool (paint / box-select / place)   Right: erase / flood clear / clear rectangle",
-            "Middle-drag or Space+drag: pan   Wheel: zoom   Alt+click: eyedropper",
+            "Middle-drag or Space+drag: pan   Wheel / Q: rotate tile   Alt+click: eyedropper   Zoom: bottom bar",
             "Shift+click with Brush: straight line from the last painted cell",
             "Select tool: drag a box to select tiles, or entities on the entity layer",
             "Ctrl+V: a floating copy follows the cursor; click drops it, Esc cancels",

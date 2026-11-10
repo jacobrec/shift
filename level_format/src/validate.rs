@@ -124,7 +124,7 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         }
                         continue;
                     };
-                    if let Cell::Fixed(_, col, row) = c {
+                    if let Some((col, row)) = c.fixed_pos().as_ref().map(|(c, r)| (c, r)) {
                         let bad = *col < 0 || *row < 0 || *col >= info.cols || *row >= info.rows;
                         if bad && seen_fixed.insert((id, *col, *row)) {
                             out.push(issue(

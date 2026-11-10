@@ -21,6 +21,7 @@ pub struct ResolvedTile {
     pub sheet: SheetRef,
     pub src: Rectangle,
     pub season: Season,
+    pub rotation: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -167,11 +168,11 @@ pub fn resolve_cell(
 ) -> Option<ResolvedTile> {
     let id = cell.tileset();
     if let Some(i) = SINGLE_TILES.iter().position(|s| *s == id) {
-        return Some(ResolvedTile { sheet: SheetRef::Single(i), src: sheet_rect(0, 0), season });
+        return Some(ResolvedTile { sheet: SheetRef::Single(i), src: sheet_rect(0, 0), season, rotation: cell.rotation() });
     }
     let i = AUTOTILE_SHEETS.iter().position(|s| s.id == id)?;
     let src = match cell {
-        Cell::Fixed(_, col, row) => {
+        Cell::Fixed(_, col, row) | Cell::Rotated(_, col, row, _) => {
             let n = AUTOTILE_SHEETS[i].kind.grid_size();
             if *col < 0 || *row < 0 || *col >= n || *row >= n {
                 return None;
@@ -195,7 +196,7 @@ pub fn resolve_cell(
             sheet.get_tile_rect(x, y, &neighbors)
         }
     };
-    Some(ResolvedTile { sheet: SheetRef::Autotile(i), src, season })
+    Some(ResolvedTile { sheet: SheetRef::Autotile(i), src, season, rotation: cell.rotation() })
 }
 
 fn tile_texture<'a>(textures: &'a TextureManager, tile: &ResolvedTile) -> Option<&'a Texture2D> {
@@ -216,7 +217,17 @@ pub fn draw_resolved(
 ) {
     let texture = tile_texture(textures, tile);
     if let Some(texture) = texture {
-        draw_tile_texture(d, texture, tile.src, wx, wy, tint);
+        draw_tile_texture(d, texture, tile.src, wx, wy, tile.rotation, tint);
+    }
+}
+
+fn draw_rotated(d: &mut impl RaylibDraw, texture: &Texture2D, src: Rectangle, dest: Rectangle, rotation: u8, tint: Color) {
+    if rotation % 4 == 0 {
+        d.draw_texture_pro(texture, src, dest, Vector2::zero(), 0.0, tint);
+    } else {
+        let centered = Rectangle::new(dest.x + dest.width / 2.0, dest.y + dest.height / 2.0, dest.width, dest.height);
+        let origin = Vector2::new(dest.width / 2.0, dest.height / 2.0);
+        d.draw_texture_pro(texture, src, centered, origin, (rotation % 4) as f32 * 90.0, tint);
     }
 }
 
@@ -226,17 +237,11 @@ fn draw_tile_texture(
     src: Rectangle,
     wx: f32,
     wy: f32,
+    rotation: u8,
     tint: Color,
 ) {
     let ppw = pixels_per_world_unit();
-    d.draw_texture_pro(
-        texture,
-        src,
-        Rectangle::new(wx * ppw, wy * ppw, ppw, ppw),
-        Vector2::zero(),
-        0.0,
-        tint,
-    );
+    draw_rotated(d, texture, src, Rectangle::new(wx * ppw, wy * ppw, ppw, ppw), rotation, tint);
 }
 
 pub fn draw_layer(
@@ -264,7 +269,7 @@ pub fn draw_layer(
                 SheetRef::Autotile(i) => sheets[i].1.texture(),
                 SheetRef::Single(i) => singles[i].1,
             };
-            draw_tile_texture(d, texture, tile.src, wx as f32, wy as f32, tint);
+            draw_tile_texture(d, texture, tile.src, wx as f32, wy as f32, tile.rotation, tint);
         }
     }
 }
@@ -280,7 +285,7 @@ pub fn draw_resolved_px(
 ) {
     let texture = tile_texture(textures, tile);
     if let Some(texture) = texture {
-        d.draw_texture_pro(texture, tile.src, Rectangle::new(x, y, size, size), Vector2::zero(), 0.0, tint);
+        draw_rotated(d, texture, tile.src, Rectangle::new(x, y, size, size), tile.rotation, tint);
     }
 }
 

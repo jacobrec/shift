@@ -120,7 +120,7 @@ pub fn count_cells(grid: &TileGrid, b: &TileBox) -> (usize, usize) {
     for (x, y) in b.cells() {
         match grid.get(x, y) {
             Some(Cell::Auto(_)) => a += 1,
-            Some(Cell::Fixed(..)) => f += 1,
+            Some(Cell::Fixed(..) | Cell::Rotated(..)) => f += 1,
             None => {}
         }
     }

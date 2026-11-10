@@ -28,12 +28,34 @@ impl Season {
 pub enum Cell {
     Auto(String),
     Fixed(String, i32, i32),
+    Rotated(String, i32, i32, u8),
 }
 
 impl Cell {
     pub fn tileset(&self) -> &str {
         match self {
-            Cell::Auto(t) | Cell::Fixed(t, _, _) => t,
+            Cell::Auto(t) | Cell::Fixed(t, _, _) | Cell::Rotated(t, _, _, _) => t,
+        }
+    }
+
+    pub fn fixed_pos(&self) -> Option<(i32, i32)> {
+        match self {
+            Cell::Auto(_) => None,
+            Cell::Fixed(_, c, r) | Cell::Rotated(_, c, r, _) => Some((*c, *r)),
+        }
+    }
+
+    pub fn rotation(&self) -> u8 {
+        match self {
+            Cell::Rotated(_, _, _, q) => *q % 4,
+            _ => 0,
+        }
+    }
+
+    pub fn fixed(id: String, col: i32, row: i32, quarter_turns: u8) -> Cell {
+        match quarter_turns % 4 {
+            0 => Cell::Fixed(id, col, row),
+            q => Cell::Rotated(id, col, row, q),
         }
     }
 }

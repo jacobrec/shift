@@ -39,7 +39,10 @@ pub(super) fn discover_tilesets(env: &Env) -> Vec<TilesetEntry> {
     }
     for id in SINGLE_TILES.iter().filter(|id| !id.starts_with(ops::DECORATION_PREFIX)) {
         let (folder, name) = split_id(id);
-        out.push(TilesetEntry { id: (*id).to_owned(), name, folder, autotile_grid: None, cols: 1, rows: 1, swatch: Vec::new() });
+        let blank = TileGrid::new(1, 1);
+        let c = Cell::Fixed((*id).to_owned(), 0, 0);
+        let swatch = vec![resolve_cell(&blank, 0, 0, &c, level_format::Season::Summer, env.textures, &env.ws.overrides)];
+        out.push(TilesetEntry { id: (*id).to_owned(), name, folder, autotile_grid: None, cols: 1, rows: 1, swatch });
     }
     out.sort_by(|a, b| (&a.folder, &a.name).cmp(&(&b.folder, &b.name)));
     out
@@ -90,7 +93,7 @@ impl Editor {
         let list: Vec<usize> = (0..self.tilesets.len())
             .filter(|&i| {
                 let t = &self.tilesets[i];
-                t.autotile_grid.is_some() && (needle.is_empty() || t.id.to_lowercase().contains(&needle))
+                needle.is_empty() || t.id.to_lowercase().contains(&needle)
             })
             .collect();
         let list_r = rect(PALETTE.x, PALETTE.y + 60.0, PALETTE.width, PALETTE.height - 60.0 - 26.0);
@@ -124,11 +127,16 @@ impl Editor {
                     let selected = self.terrain_sel.as_deref() == Some(t.id.as_str());
                     let hover = self.ui.hover(rr) && ui::contains(list_r, self.ui.inp.mouse);
                     row_highlight(d, rr, selected, hover);
+                    let single = t.swatch.len() == 1;
                     for (k, tile) in t.swatch.iter().enumerate() {
                         let (cx, cy) = ((k % 3) as f32, (k / 3) as f32);
                         if let Some(tile) = tile {
                             let tile = ResolvedTile { season: self.season, ..*tile };
-                            draw_resolved_px(d, env.textures, &tile, rr.x + 4.0 + cx * 16.0, rr.y + 3.0 + cy * 16.0, 16.0, Color::WHITE);
+                            if single {
+                                draw_resolved_px(d, env.textures, &tile, rr.x + 4.0, rr.y + 3.0, 48.0, Color::WHITE);
+                            } else {
+                                draw_resolved_px(d, env.textures, &tile, rr.x + 4.0 + cx * 16.0, rr.y + 3.0 + cy * 16.0, 16.0, Color::WHITE);
+                            }
                         }
                     }
                     d.draw_rectangle_lines(rr.x as i32 + 4, rr.y as i32 + 3, 48, 48, Color::new(110, 110, 110, 255));

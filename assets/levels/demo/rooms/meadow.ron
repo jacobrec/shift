@@ -38,6 +38,7 @@ Room(
     midground: PerSeason(
         summer: Tiles(
             legend: {
+                '#': Fixed("tiles/spikes", 0, 0),
                 'g': Auto("tiles/grass"),
                 's': Auto("tiles/spikes"),
             },
@@ -63,7 +64,7 @@ Room(
                 "g.......................................",
                 "g.......................................",
                 "g.......................................",
-                "ggggggggggggggsssssssssssssssssssssssggg",
+                "ggggggggggggggsssssss##ssssssssssssssggg",
                 "gggggggggggggggggggggggggggggggggggggggg",
                 "gggggggggggggggggggggggggggggggggggggggg",
             ],
