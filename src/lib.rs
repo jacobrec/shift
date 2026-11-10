@@ -144,9 +144,6 @@ impl GameContext {
             if rl.is_key_pressed(KeyboardKey::KEY_SLASH) {
                 self.debug_enabled = !self.debug_enabled;
             }
-            if rl.is_key_pressed(KeyboardKey::KEY_APOSTROPHE) {
-                self.world_state.ghost_mode = !self.world_state.ghost_mode;
-            }
         }
     }
 }

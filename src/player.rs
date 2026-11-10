@@ -29,8 +29,6 @@ pub const BASE_WIDTH: f32 = 2.0;
 
 pub const MAX_AIR_JUMPS: i32 = 1;
 
-pub const GHOST_SPEED: f32 = 8.0;
-
 #[derive(Clone)]
 pub struct Player {
     pub position: Vector2,
@@ -92,28 +90,6 @@ impl Player {
         self.is_jumping = false;
         self.air_jumps = MAX_AIR_JUMPS;
         self.wall_jumped_at = self.time;
-    }
-
-    pub fn update_ghost(&mut self, dt: f32, controller: &Controller) {
-        let input_dir = controller.input_dir;
-
-        let speed = 5.0 * ACCEL * dt;
-        let ghost_speed = if controller.boost_pressed {
-            self.time += dt;
-            self.time += dt;
-            GHOST_SPEED * 8.0
-        } else {
-            self.time += dt;
-            GHOST_SPEED * 3.0
-        };
-
-        if input_dir.x != 0.0 {
-            self.facing_dir = input_dir.x.signum() as i32;
-        }
-        self.velocity.x = Self::move_toward(self.velocity.x, input_dir.x * ghost_speed, speed);
-        self.velocity.y = Self::move_toward(self.velocity.y, input_dir.y * ghost_speed, speed);
-
-        self.position += self.velocity * dt;
     }
 
     pub fn update(&mut self, dt: f32, terrain: &Terrain, controller: &Controller) {

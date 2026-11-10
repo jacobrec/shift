@@ -73,7 +73,7 @@ Room(
             legend: {
                 'g': Auto("tiles/grass"),
                 'i': Auto("tiles/ice"),
-                's': Auto("tiles/snow_tile"),
+                's': Auto("tiles/snow"),
             },
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggg",
@@ -95,7 +95,7 @@ Room(
                 "g.......................................",
                 "g.......................................",
                 "gss.....................................",
-                "gss.....................................",
+                "gsss....................................",
                 "gsss....................................",
                 "ggggggggggggggiiiiiiiiiiiiiiiiiiiiiiiggg",
                 "gggggggggggggggggggggggggggggggggggggggg",

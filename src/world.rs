@@ -115,7 +115,6 @@ enum Transition {
 pub struct WorldState {
     pub player: Player,
     pub terrain: Terrain,
-    pub ghost_mode: bool,
 
     pub level: LevelData,
     pub overrides: Overrides,
@@ -197,7 +196,6 @@ impl WorldState {
         let mut world = WorldState {
             player: Player::new(0.0, 0.0),
             terrain: Terrain::empty(0, 0),
-            ghost_mode: false,
             level: data,
             overrides,
             tilesets,
@@ -274,7 +272,7 @@ impl WorldState {
     pub fn reload_current_room(&mut self) {
         self.rebuild_terrain();
         self.render_dirty = true;
-        if !self.ghost_mode && self.player_overlaps_solid() {
+        if self.player_overlaps_solid() {
             self.die();
         }
     }
@@ -418,9 +416,7 @@ impl WorldState {
         }
 
         let pre_v = self.player.velocity;
-        if self.ghost_mode {
-            self.player.update_ghost(dt, controller);
-        } else if let Transition::Arriving { edge, .. } = &self.transition {
+        if let Transition::Arriving { edge, .. } = &self.transition {
             let mut auto = Controller::new();
             match edge {
                 Some(Edge::Left) => auto.input_dir.x = 1.0,
@@ -445,7 +441,7 @@ impl WorldState {
             }
         }
 
-        if !self.ghost_mode && self.player_overlaps_spike() {
+        if self.player_overlaps_spike() {
             self.die();
             return;
         }
@@ -456,7 +452,7 @@ impl WorldState {
             self.check_exits(controller, pre_v);
         }
 
-        if !self.ghost_mode && !self.in_transition() {
+        if !self.in_transition() {
             let rh = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
             if self.player.position.y > rh {
                 self.die();
@@ -505,7 +501,7 @@ impl WorldState {
     }
 
     fn touch_bounceshrooms(&mut self, pr: (f32, f32, f32, f32)) {
-        if self.bounce_cooldown > 0.0 || self.ghost_mode {
+        if self.bounce_cooldown > 0.0 {
             return;
         }
         let hit = self.entities().iter().find_map(|e| {

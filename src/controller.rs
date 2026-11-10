@@ -3,7 +3,6 @@ use raylib::prelude::*;
 pub struct Controller {
     pub jump_pressed: bool,
     pub jump_held: bool,
-    pub boost_pressed: bool,
     pub up_pressed: bool,
     pub shift_pressed: bool,
     pub input_dir: Vector2,
@@ -15,7 +14,6 @@ impl Controller {
         Controller {
             jump_pressed: false,
             jump_held: false,
-            boost_pressed: false,
             up_pressed: false,
             shift_pressed: false,
             input_dir: Vector2::zero(),
@@ -28,7 +26,6 @@ impl Controller {
             rl.is_key_pressed(KeyboardKey::KEY_SPACE) || rl.is_key_pressed(KeyboardKey::KEY_Z);
         self.jump_held =
             rl.is_key_down(KeyboardKey::KEY_SPACE) || rl.is_key_down(KeyboardKey::KEY_Z);
-        self.boost_pressed = rl.is_key_down(KeyboardKey::KEY_C);
 
         self.up_pressed =
             rl.is_key_pressed(KeyboardKey::KEY_W) || rl.is_key_pressed(KeyboardKey::KEY_UP);
