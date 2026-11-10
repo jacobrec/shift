@@ -86,6 +86,14 @@ impl Player {
         }
     }
 
+    pub fn launch(&mut self, velocity: Vector2) {
+        self.velocity = velocity;
+        self.on_ground = false;
+        self.is_jumping = false;
+        self.air_jumps = MAX_AIR_JUMPS;
+        self.wall_jumped_at = self.time;
+    }
+
     pub fn update_ghost(&mut self, dt: f32, controller: &Controller) {
         let input_dir = controller.input_dir;
 

@@ -1,5 +1,5 @@
 use crate::player::Player;
-use crate::render::{draw_backgrounds, draw_carrot_on_tile, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{draw_bounceshroom_px, draw_backgrounds, draw_carrot_on_tile, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{Entity, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -231,6 +231,9 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
             }
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
+            }
+            Entity::Bounceshroom { id, rotation, .. } => {
+                draw_bounceshroom_px(d, &ctx.textures, ws.bounceshroom_frame(id), *rotation, px, py, pw, ph, 255);
             }
             _ => {}
         }

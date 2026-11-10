@@ -156,6 +156,7 @@ pub struct Editor {
     prev_tool: Option<Tool>,
     pub paint_mode: PaintMode,
     pub tile_rotation: u8,
+    pub entity_rotation: u8,
     pub brush_size_idx: usize,
 
     pub tilesets: Vec<TilesetEntry>,
@@ -235,6 +236,7 @@ impl Editor {
             prev_tool: None,
             paint_mode: PaintMode::Terrain,
             tile_rotation: 0,
+            entity_rotation: 0,
             brush_size_idx: 0,
             tilesets,
             terrain_sel,

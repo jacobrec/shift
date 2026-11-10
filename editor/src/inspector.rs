@@ -73,7 +73,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => carrots += 1,
                 Entity::Exit { .. } => exits += 1,
-                Entity::Spawn { .. } | Entity::Decoration { .. } => {}
+                Entity::Spawn { .. } | Entity::Decoration { .. } | Entity::Bounceshroom { .. } => {}
             }
         }
         let incoming = ops::incoming_exits(&env.ws.level, &self.room_id);

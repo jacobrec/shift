@@ -19,6 +19,10 @@ const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
+const BOUNCE_SPEED: f32 = 26.0;
+const BOUNCE_COOLDOWN: f32 = 0.15;
+const BOUNCE_ANIM_TIME: f32 = 0.3;
+const BOUNCE_FRAMES: usize = 4;
 const ROOM_BANNER_TIME: f32 = 2.5;
 const ROOM_BANNER_FADE_IN: f32 = 0.2;
 const ROOM_BANNER_FADE_OUT: f32 = 0.6;
@@ -127,6 +131,8 @@ pub struct WorldState {
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
+    bounce_cooldown: f32,
+    bounce_anim: Option<(String, f32)>,
 
     transition: Transition,
     flash: f32,
@@ -205,6 +211,8 @@ impl WorldState {
             camera_snap: true,
             room_banner: None,
             ground_offsets: std::collections::BTreeMap::new(),
+            bounce_cooldown: 0.0,
+            bounce_anim: None,
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -382,6 +390,13 @@ impl WorldState {
 
     pub fn update(&mut self, dt: f32, controller: &Controller) {
         self.flash = (self.flash - dt).max(0.0);
+        self.bounce_cooldown = (self.bounce_cooldown - dt).max(0.0);
+        if let Some((_, t)) = &mut self.bounce_anim {
+            *t += dt;
+            if *t >= BOUNCE_ANIM_TIME {
+                self.bounce_anim = None;
+            }
+        }
         if let Some((_, t)) = &mut self.room_banner {
             *t -= dt;
             if *t <= 0.0 {
@@ -464,6 +479,47 @@ impl WorldState {
             }
         }
         self.collected_carrots.extend(picked);
+        self.touch_bounceshrooms(pr);
+    }
+
+    pub fn bounceshroom_frame(&self, id: &str) -> usize {
+        match &self.bounce_anim {
+            Some((anim_id, t)) if anim_id == id => ((t / BOUNCE_ANIM_TIME * BOUNCE_FRAMES as f32) as usize).min(BOUNCE_FRAMES - 1),
+            _ => 0,
+        }
+    }
+
+    fn bounceshroom_rect(&self, e: &Entity) -> (f32, f32, f32, f32) {
+        let Entity::Bounceshroom { rotation, .. } = e else { return self.entity_game_rect(e) };
+        let (x, y, w, h) = self.entity_game_rect(e);
+        let top_gap = 0.375;
+        let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+        let corners = [(x, y + top_gap), (x + w, y + h)];
+        let mut pts = corners.map(|(px, py)| (px - cx, py - cy));
+        for _ in 0..rotation % 4 {
+            pts = pts.map(|(dx, dy)| (-dy, dx));
+        }
+        let (x0, x1) = (pts[0].0.min(pts[1].0), pts[0].0.max(pts[1].0));
+        let (y0, y1) = (pts[0].1.min(pts[1].1), pts[0].1.max(pts[1].1));
+        (cx + x0, cy + y0, x1 - x0, y1 - y0)
+    }
+
+    fn touch_bounceshrooms(&mut self, pr: (f32, f32, f32, f32)) {
+        if self.bounce_cooldown > 0.0 || self.ghost_mode {
+            return;
+        }
+        let hit = self.entities().iter().find_map(|e| {
+            let Entity::Bounceshroom { id, .. } = e else { return None };
+            let r = self.bounceshroom_rect(e);
+            rects_overlap(pr, r).then(|| (id.clone(), Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0)))
+        });
+        let Some((id, center)) = hit else { return };
+        let player_center = Vector2::new(pr.0 + pr.2 / 2.0, pr.1 + pr.3 / 2.0);
+        let away = player_center - center;
+        let dir = if away.length() > 0.001 { away.normalized() } else { Vector2::new(0.0, -1.0) };
+        self.player.launch(dir * BOUNCE_SPEED);
+        self.bounce_cooldown = BOUNCE_COOLDOWN;
+        self.bounce_anim = Some((id, 0.0));
     }
 
     fn warn_once(&mut self, key: String, msg: String) {

@@ -376,6 +376,36 @@ pub fn draw_decoration_px(
     );
 }
 
+pub fn draw_bounceshroom_px(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    frame: usize,
+    rotation: u8,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    alpha: u8,
+) {
+    let frames = &textures.entities.bounceshroom_red;
+    let Some(tex) = frames.get(frame).or_else(|| frames.first()) else { return };
+    let scale = w / tex.width as f32;
+    let (dw, dh) = (w, tex.height as f32 * scale);
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let (mut ox, mut oy) = (0.0, (y + h - dh / 2.0) - cy);
+    for _ in 0..rotation % 4 {
+        (ox, oy) = (-oy, ox);
+    }
+    d.draw_texture_pro(
+        tex,
+        Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
+        Rectangle::new(cx + ox, cy + oy, dw, dh),
+        Vector2::new(dw / 2.0, dh / 2.0),
+        (rotation % 4) as f32 * 90.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}
+
 pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
     let flag = Color::new(200, 200, 200, 255);
     d.draw_rectangle(

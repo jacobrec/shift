@@ -111,8 +111,8 @@ Room(
         ),
         Carrot(
             id: "c_far",
-            x: 22,
-            y: 4,
+            x: 31,
+            y: 15,
         ),
         Exit(
             id: "east",
@@ -133,6 +133,18 @@ Room(
             h: 2,
             to_room: "burrow",
             to_exit: "exit_01",
+        ),
+        Bounceshroom(
+            id: "bounceshroom_01",
+            x: 31,
+            y: 3,
+            rotation: 0,
+        ),
+        Bounceshroom(
+            id: "bounceshroom_02",
+            x: 36,
+            y: 11,
+            rotation: 3,
         ),
     ]),
 )

@@ -101,11 +101,21 @@ impl Editor {
             .is_some_and(|t| t.autotile_grid.is_none())
     }
 
+    fn placing_rotatable_entity(&self) -> bool {
+        self.active == LayerSel::Entities && self.tool == Tool::Brush && self.entity_kind == EntityKind::Bounceshroom
+    }
+
     pub fn rotation_available(&self) -> bool {
-        self.active.tile().is_some() && (self.paint_mode == PaintMode::Tile || self.terrain_is_single())
+        self.placing_rotatable_entity()
+            || (self.active.tile().is_some() && (self.paint_mode == PaintMode::Tile || self.terrain_is_single()))
     }
 
     pub fn rotate_by(&mut self, quarter_turns: u8) {
+        if self.placing_rotatable_entity() {
+            self.entity_rotation = (self.entity_rotation + quarter_turns) % 4;
+            self.say(&format!("Rotation: {} degrees", self.entity_rotation as i32 * 90));
+            return;
+        }
         self.tile_rotation = (self.tile_rotation + quarter_turns) % 4;
         self.preview = None;
         self.say(&format!("Tile rotation: {} degrees", self.tile_rotation as i32 * 90));
@@ -627,13 +637,17 @@ impl Editor {
         if let Some(a) = &armed {
             self.touch(env, &a.from_room);
         }
-        let (w, h) = if kind == EntityKind::Decoration { self.decoration_cells(env) } else { (w, h) };
+        let (w, h) = match kind {
+            EntityKind::Decoration => self.decoration_cells(env),
+            EntityKind::Bounceshroom => (2, 2),
+            _ => (w, h),
+        };
         let image = self.decoration_image.clone();
         let mut new_id = String::new();
         if let Some(room) = env.ws.level.rooms.get_mut(&room_id) {
-            let sized = kind.is_exit() || kind == EntityKind::Decoration;
+            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind == EntityKind::Bounceshroom;
             let (cx, cy) = ops::clamp_pos(room, x, y, if sized { w } else { 1 }, if sized { h } else { 1 });
-            let e = ops::new_entity(room, kind, &image, cx, cy, w, h);
+            let e = ops::new_entity(room, kind, &image, self.entity_rotation, cx, cy, w, h);
             new_id = e.id().to_owned();
             ops::place_entity(room, season, e);
             if let Some(a) = &armed {
@@ -839,6 +853,10 @@ impl Editor {
             let r = self.cell_rect(x, y, w, h);
             match e {
                 Entity::Carrot { .. } => draw_carrot_on_tile(d, env.textures, r.x, r.y, r.width, a),
+                Entity::Bounceshroom { rotation, .. } => {
+                    game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
+                }
                 Entity::Decoration { image, .. } => {
                     game::render::draw_decoration_px(d, env.textures, image, self.season, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::WHITE, a / 3));
@@ -1067,7 +1085,7 @@ impl Editor {
                 if self.tool == Tool::Brush {
                     let kind = self.entity_kind;
                     let (w, h) = match kind {
-                        EntityKind::Spawn => (2, 2),
+                        EntityKind::Spawn | EntityKind::Bounceshroom => (2, 2),
                         EntityKind::Decoration => self.decoration_cells(env),
                         _ => (1, 1),
                     };
@@ -1081,6 +1099,9 @@ impl Editor {
                     let col = if kind == EntityKind::DoorExit { ORANGE } else if kind.is_exit() { CYAN } else { Color::WHITE };
                     d.draw_rectangle_rec(r, fade(col, 60));
                     d.draw_rectangle_lines_ex(r, 2.0, col);
+                    if kind == EntityKind::Bounceshroom {
+                        game::render::draw_bounceshroom_px(d, env.textures, 0, self.entity_rotation, r.x, r.y, r.width, r.height, 170);
+                    }
                 } else {
                     let r = self.cell_rect(cx, cy, 1, 1);
                     d.draw_rectangle_lines_ex(r, 1.0, Color::new(255, 255, 255, 180));
