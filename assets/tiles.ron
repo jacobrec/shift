@@ -1,4 +1,4 @@
 {
     "tiles/spikes": (behavior: Spike),
-    "tiles/ice_tile": (slippery: true),
+    "tiles/ice": (slippery: true),
 }

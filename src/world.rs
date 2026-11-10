@@ -320,7 +320,7 @@ impl WorldState {
 
     fn player_overlaps_solid(&self) -> bool {
         let p = &self.player;
-        let inset = 0.05;
+        let inset = 0.0;
         self.terrain.overlaps_solid(
             p.position.x + inset,
             p.position.y + inset,
@@ -331,12 +331,12 @@ impl WorldState {
 
     fn player_overlaps_spike(&self) -> bool {
         let p = &self.player;
-        let inset = 0.2;
+        let inset = 0.25;
         self.terrain.overlaps_spike(
             p.position.x + inset,
             p.position.y + inset,
             p.width - 2.0 * inset,
-            p.height - 2.0 * inset,
+            p.height - 4.0 * inset,
         )
     }
 
