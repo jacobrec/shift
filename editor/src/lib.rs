@@ -296,7 +296,7 @@ impl Editor {
     }
 
     pub fn enter(&mut self, env: &mut Env) {
-        env.ws.collected_carrots.clear();
+        env.ws.reset_carrots();
         self.ui.blur();
         self.ui.close_popup();
         self.drag = Drag::None;
@@ -335,6 +335,7 @@ impl Editor {
         };
         let (rw, rh) = (room.width, room.height);
         env.ws.collected_carrots.clear();
+        env.ws.following_carrots.clear();
         let same_room = env.ws.room_id == self.room_id;
         env.ws.season = self.season;
         self.pasting = false;

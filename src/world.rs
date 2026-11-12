@@ -19,6 +19,8 @@ const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
+const CARROT_FOLLOW_GAP: f32 = 1.3;
+const CARROT_FOLLOW_RATE: f32 = 12.0;
 const BOUNCE_SPEED: f32 = 30.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
 const BOUNCE_ANIM_TIME: f32 = 0.3;
@@ -112,6 +114,13 @@ enum Transition {
     Arriving { t: f32, edge: Option<Edge>, start: Vector2 },
 }
 
+#[derive(Clone, Debug)]
+pub struct FollowingCarrot {
+    pub room: String,
+    pub id: String,
+    pub pos: Vector2,
+}
+
 pub struct WorldState {
     pub player: Player,
     pub terrain: Terrain,
@@ -130,7 +139,8 @@ pub struct WorldState {
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
-    pub effects: Vec<crate::effects::DustPuff>,
+    pub following_carrots: Vec<FollowingCarrot>,
+    pub effects: Vec<crate::effects::Effect>,
     pub flocks: Vec<crate::effects::BirdFlock>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
@@ -211,6 +221,7 @@ impl WorldState {
             camera_snap: true,
             room_banner: None,
             ground_offsets: std::collections::BTreeMap::new(),
+            following_carrots: Vec::new(),
             effects: Vec::new(),
             flocks: Vec::new(),
             bounce_cooldown: 0.0,
@@ -241,8 +252,44 @@ impl WorldState {
         self.room().map_or(&[], |r| r.entities.get(self.season).as_slice())
     }
 
-    pub fn carrot_collected(&self, room: &str, id: &str) -> bool {
+    pub fn sprinklesed(&self, room: &str, id: &str) -> bool {
         self.collected_carrots.contains(&(room.to_owned(), id.to_owned()))
+    }
+
+    pub fn carrot_taken(&self, room: &str, id: &str) -> bool {
+        self.sprinklesed(room, id) || self.following_carrots.iter().any(|c| c.room == room && c.id == id)
+    }
+
+    pub fn reset_carrots(&mut self) {
+        self.collected_carrots.clear();
+        self.following_carrots.clear();
+    }
+
+    fn player_center(&self) -> Vector2 {
+        let p = &self.player;
+        Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height / 2.0)
+    }
+
+    fn update_following_carrots(&mut self, dt: f32) {
+        if self.following_carrots.is_empty() {
+            return;
+        }
+        if self.player.on_ground {
+            for c in self.following_carrots.drain(..) {
+                self.effects.push(crate::effects::Sprinkles::new(c.pos, &crate::effects::CARROT_PALETTE).into());
+                self.collected_carrots.insert((c.room, c.id));
+            }
+            return;
+        }
+        let mut leader = self.player_center();
+        for c in &mut self.following_carrots {
+            let delta = leader - c.pos;
+            let dist = delta.length();
+            if dist > CARROT_FOLLOW_GAP {
+                c.pos += delta.normalized() * (dist - CARROT_FOLLOW_GAP) * (CARROT_FOLLOW_RATE * dt).min(1.0);
+            }
+            leader = c.pos;
+        }
     }
 
     fn show_room_banner(&mut self) {
@@ -292,6 +339,10 @@ impl WorldState {
         self.render_dirty = true;
         self.camera_snap = true;
         self.player = Player::new(x, h - y - 2.0);
+        let center = self.player_center();
+        for c in &mut self.following_carrots {
+            c.pos = center;
+        }
         if changed {
             self.show_room_banner();
         }
@@ -379,6 +430,7 @@ impl WorldState {
 
     pub fn die(&mut self) {
         self.deaths += 1;
+        self.following_carrots.clear();
         let mut cp = self.checkpoint.clone();
         if !self.level.rooms.contains_key(&cp.room) {
             let start = self.level.level.start_room.clone();
@@ -465,7 +517,7 @@ impl WorldState {
                 Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
                 Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
             };
-            self.effects.push(crate::effects::DustPuff::new(feet, color));
+            self.effects.push(crate::effects::DustPuff::new(feet, color).into());
         }
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {
@@ -487,6 +539,7 @@ impl WorldState {
         }
 
         self.touch_entities();
+        self.update_following_carrots(dt);
 
         if !self.in_transition() {
             self.check_exits(controller, pre_v);
@@ -510,11 +563,14 @@ impl WorldState {
                 continue;
             }
             match e {
-                Entity::Carrot { id, .. } => picked.push((room.clone(), id.clone())),
+                Entity::Carrot { id, .. } if !self.carrot_taken(&room, id) => {
+                    let center = Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
+                    picked.push(FollowingCarrot { room: room.clone(), id: id.clone(), pos: center });
+                }
                 _ => {}
             }
         }
-        self.collected_carrots.extend(picked);
+        self.following_carrots.extend(picked);
         self.touch_bounceshrooms(pr);
     }
 

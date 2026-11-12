@@ -238,7 +238,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
         let (pw, ph) = (w as f32 * ppw, h as f32 * ppw);
         match e {
             Entity::Carrot { id, .. } => {
-                if !ws.carrot_collected(&ws.room_id, id) {
+                if !ws.carrot_taken(&ws.room_id, id) {
                     draw_carrot_on_tile(d, &ctx.textures, px, py, pw, 255);
                 }
             }
@@ -358,6 +358,11 @@ impl Screen for GameScreen {
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
             draw_decorations(&mut d2, ctx);
+            for (i, c) in ws.following_carrots.iter().enumerate() {
+                let bob = (ctx.world_state.player.time * 6.0 + i as f32 * 1.7).sin() * 0.12;
+                let (px, py) = ((c.pos.x - 0.5) * ppw, (c.pos.y - 0.5 + bob) * ppw);
+                draw_carrot_on_tile(&mut d2, &ctx.textures, px, py, ppw, 255);
+            }
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
             }
