@@ -370,6 +370,9 @@ impl Screen for GameScreen {
         {
             let mut d2 = d.begin_mode2D(self.camera);
             let mut shader = ctx.render_state.player_shader.borrow_mut();
+            for effect in &ws.effects {
+                effect.draw(&mut d2, ppw);
+            }
             draw_entities(&mut d2, ctx);
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
@@ -381,9 +384,6 @@ impl Screen for GameScreen {
             }
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
-            }
-            for effect in &ws.effects {
-                effect.draw(&mut d2, ppw);
             }
             render_player(
                 &mut d2,

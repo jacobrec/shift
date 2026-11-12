@@ -25,6 +25,10 @@ const BOUNCE_SPEED: f32 = 30.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
 const BOUNCE_ANIM_TIME: f32 = 0.3;
 const BOUNCE_FRAMES: usize = 4;
+const BOUNCE_PUFF_SCALE: f32 = 1.8;
+const BOUNCE_PUFF_PARTICLES: usize = 40;
+const BOUNCE_PUFF_DROP: f32 = 0.3;
+const BOUNCE_PUFF_LIFETIME: f32 = 0.5;
 const ROOM_BANNER_TIME: f32 = 2.5;
 const ROOM_BANNER_FADE_IN: f32 = 0.2;
 const ROOM_BANNER_FADE_OUT: f32 = 0.6;
@@ -357,7 +361,9 @@ impl WorldState {
     pub fn set_season(&mut self, season: Season) {
         if self.season != season {
             self.season = season;
+            let flocks = std::mem::take(&mut self.flocks);
             self.reload_current_room();
+            self.flocks = flocks;
         }
     }
 
@@ -522,7 +528,7 @@ impl WorldState {
                 Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
                 Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
             };
-            self.spawn_effect(crate::effects::DustPuff::new(feet, color));
+            self.spawn_effect(crate::effects::DustPuff::new(feet, color, 1.0, crate::effects::dust_puff::LIFETIME, crate::effects::dust_puff::PARTICLES));
         }
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {
@@ -617,6 +623,7 @@ impl WorldState {
         self.player.launch(dir * BOUNCE_SPEED);
         self.bounce_cooldown = BOUNCE_COOLDOWN;
         self.bounce_anim = Some((id, 0.0));
+        self.spawn_effect(crate::effects::DustPuff::new(center + Vector2::new(0.0, BOUNCE_PUFF_DROP), raylib::prelude::Color::new(170, 165, 110, 230), BOUNCE_PUFF_SCALE, BOUNCE_PUFF_LIFETIME, BOUNCE_PUFF_PARTICLES));
     }
 
     fn warn_once(&mut self, key: String, msg: String) {
