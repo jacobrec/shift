@@ -52,6 +52,8 @@ pub struct Player {
 
     pub air_jumps: i32,
     pub air_jumped: bool,
+    pub on_ice: bool,
+    pub has_move_input: bool,
 
     pub gravity_reduction: f32,
 
@@ -81,6 +83,8 @@ impl Player {
 
             air_jumps: 0,
             air_jumped: false,
+            on_ice: false,
+            has_move_input: false,
 
             gravity_reduction: 1.0,
             landing_speed: Vector2::zero(),
@@ -94,6 +98,7 @@ impl Player {
         self.is_jumping = false;
         self.air_jumps = MAX_AIR_JUMPS;
         self.wall_jumped_at = self.time;
+        self.last_action_at = self.time;
     }
 
     pub fn update(&mut self, dt: f32, terrain: &Terrain, controller: &Controller) {
@@ -184,6 +189,8 @@ impl Player {
 
         let on_ice = self.on_ground
             && terrain.slippery_below(self.position.x, self.position.y, self.width, self.height);
+        self.on_ice = on_ice;
+        self.has_move_input = input_dir.x != 0.0;
 
         if !self.within_grace(self.wall_jumped_at, WALLJUMP_LOCK_TIME) {
             if input_dir.x != 0.0 {
@@ -328,6 +335,10 @@ impl Player {
         self.try_jumped_at = 0.0;
         self.is_jumping = true;
 
+    }
+
+    pub fn air_time(&self) -> f32 {
+        self.time - self.last_on_ground.max(self.last_action_at)
     }
 
     pub fn within_grace(&self, time: f32, period: f32) -> bool {

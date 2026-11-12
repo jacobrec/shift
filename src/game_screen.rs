@@ -81,10 +81,21 @@ fn render_player(
         };
     }
 
-    const WALK_FRAME_LENGTH: f32 = 0.1;
+    const WALK_FRAME_LENGTH: f32 = 0.05;
     const FALLING_FRAME_LENGTH: f32 = 0.15;
+    const JUMPING_FRAME_LENGTH: f32 = 0.1;
+    const JUMPING_LOOP_START: usize = 2;
     const SLIDING_FRAME_LENGTH: f32 = 0.2;
     const IDLE_FRAME_LENGTH: f32 = 0.25;
+
+    fn intro_loop_frame(frames: usize, loop_start: usize, time: f32, frame_length: f32) -> usize {
+        let i = (time / frame_length) as usize;
+        if i < loop_start || frames <= loop_start {
+            i.min(frames - 1)
+        } else {
+            loop_start + (i - loop_start) % (frames - loop_start)
+        }
+    }
 
     let rotation = 0.0;
 
@@ -92,7 +103,8 @@ fn render_player(
     let texture = if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
-        if player.velocity.x != 0.0 {
+        let sliding_on_ice = player.on_ice && !player.has_move_input;
+        if player.velocity.x != 0.0 && !sliding_on_ice {
             animate!(pt.walk, WALK_FRAME_LENGTH)
         } else {
             animate!(pt.idle, IDLE_FRAME_LENGTH)
@@ -101,15 +113,16 @@ fn render_player(
         if player.velocity.y > 0.0 {
             animate!(pt.falling, FALLING_FRAME_LENGTH)
         } else {
-            &pt.falling[0]
+            let i = intro_loop_frame(pt.jumping.len(), JUMPING_LOOP_START, player.air_time(), JUMPING_FRAME_LENGTH);
+            &pt.jumping[i]
         }
     };
-    let rw = 2.0;
-    let rh = 2.0;
+    let rw = 4.0;
+    let rh = 4.0;
     let fudge_x = 0.0;
     let fudge_y = 0.0;
-    let fudge_x_off = 0.0;
-    let fudge_y_off = 0.0;
+    let fudge_x_off = 1.0;
+    let fudge_y_off = 1.0;
     let tw = rw * pixels_per_world_unit() * (1.0 + fudge_x);
     let th = rh * pixels_per_world_unit() * (1.0 + fudge_y);
 
