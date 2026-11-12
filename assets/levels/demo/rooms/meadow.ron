@@ -152,5 +152,10 @@ Room(
             y: 3,
             rotation: 0,
         ),
+        Birds(
+            id: "birds_01",
+            x: 8,
+            y: 3,
+        ),
     ]),
 )
