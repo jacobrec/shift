@@ -114,6 +114,23 @@ fn check_square_size(disk_path: &Path, display: &str, what: &str, expected: u32,
     }
 }
 
+fn check_tile_multiple_size(disk_path: &Path, display: &str, what: &str, unit: u32, errors: &mut Vec<String>) {
+    let is_png = disk_path
+        .extension()
+        .map_or(false, |e| e.to_string_lossy().eq_ignore_ascii_case("png"));
+    if !is_png {
+        return;
+    }
+    if let Some((w, h)) = png_dimensions(disk_path) {
+        if w == 0 || h == 0 || w % unit != 0 || h % unit != 0 {
+            errors.push(format!(
+                "wrong image size for {} {}: the size must be a multiple of {}x{} but the file is {}x{}",
+                what, display, unit, unit, w, h
+            ));
+        }
+    }
+}
+
 fn build_folder_tree(
     assets_path: &Path,
     assets_folder_str: &str,
@@ -176,7 +193,8 @@ fn build_folder_tree(
         let mut singles: Vec<(String, String, String, String)> = Vec::new();
 
         for (file_stem, full_path, parent_relative, id) in files {
-            if let Some((basename, index)) = parse_frame_or_variant(&file_stem) {
+            let is_tile_frame = id.starts_with("tiles/") && split_frame(&id).1.is_some();
+            if let (false, Some((basename, index))) = (is_tile_frame, parse_frame_or_variant(&file_stem)) {
                 grouped
                     .entry(basename)
                     .or_insert_with(BTreeMap::new)
@@ -242,7 +260,7 @@ fn build_folder_tree(
             } else {
                 if id.starts_with("tiles/") {
                     if !id.starts_with("tiles/decorations/") {
-                        check_square_size(&disk_path, &full_path, "single tile", texture_helpers::TILE_SIZE as u32, errors);
+                        check_tile_multiple_size(&disk_path, &full_path, "single tile", texture_helpers::TILE_SIZE as u32, errors);
                     }
                     current_node.single_tiles.push(SingleTileEntry {
                         field_name: field_name.clone(),
@@ -308,9 +326,12 @@ struct Tileset<K> {
     id: String,
     kind: K,
     seasonal: bool,
+    file: String,
     default: proc_macro2::TokenStream,
     summer: proc_macro2::TokenStream,
     winter: proc_macro2::TokenStream,
+    summer_frames: Vec<proc_macro2::TokenStream>,
+    winter_frames: Vec<proc_macro2::TokenStream>,
 }
 
 fn split_season(id: &str) -> (&str, Option<&'static str>) {
@@ -322,23 +343,69 @@ fn split_season(id: &str) -> (&str, Option<&'static str>) {
     (id, None)
 }
 
-fn fold_seasonal<K: Copy + PartialEq + std::fmt::Debug>(
+fn split_frame(id: &str) -> (&str, Option<usize>) {
+    if let Some(pos) = id.rfind("_f") {
+        if let Ok(n) = id[pos + 2..].parse::<usize>() {
+            return (&id[..pos], Some(n));
+        }
+    }
+    (id, None)
+}
+
+type FrameItem<K> = (String, K, String, Vec<proc_macro2::TokenStream>);
+
+fn group_frames<K: Copy + PartialEq>(
     items: Vec<(String, K, String, proc_macro2::TokenStream)>,
+    what: &str,
+    errors: &mut Vec<String>,
+) -> Vec<FrameItem<K>> {
+    let mut groups: Vec<(String, K, String, Vec<(usize, proc_macro2::TokenStream)>, bool)> = Vec::new();
+    for (id, kind, file, access) in items {
+        let (base, frame) = split_frame(&id);
+        let base = base.to_owned();
+        let has_frame = frame.is_some();
+        let index = frame.unwrap_or(0);
+        match groups.iter_mut().find(|g| g.0 == base) {
+            Some(g) => {
+                if g.1 != kind {
+                    errors.push(format!("animated {what} `{base}` mixes sheet kinds. All of its frames must be the same kind."));
+                }
+                if g.4 != has_frame {
+                    errors.push(format!(
+                        "{what} `{base}` exists both as a plain file and as numbered frames (`{base}_f0`, ...). Pick one."
+                    ));
+                }
+                g.3.push((index, access));
+            }
+            None => groups.push((base, kind, file, vec![(index, access)], has_frame)),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(id, kind, file, mut frames, _)| {
+            frames.sort_by_key(|f| f.0);
+            (id, kind, file, frames.into_iter().map(|f| f.1).collect())
+        })
+        .collect()
+}
+
+fn fold_seasonal<K: Copy + PartialEq + std::fmt::Debug>(
+    items: Vec<FrameItem<K>>,
     what: &str,
     errors: &mut Vec<String>,
 ) -> Vec<Tileset<K>> {
     #[derive(Default)]
     struct Group<K> {
-        files: Vec<(Option<&'static str>, K, String, proc_macro2::TokenStream)>,
+        files: Vec<(Option<&'static str>, K, String, Vec<proc_macro2::TokenStream>)>,
     }
     let mut groups: BTreeMap<String, Group<K>> = BTreeMap::new();
-    for (id, kind, file, access) in items {
+    for (id, kind, file, frames) in items {
         let (base, season) = split_season(&id);
         groups
             .entry(base.to_owned())
             .or_insert_with(|| Group { files: Vec::new() })
             .files
-            .push((season, kind, file, access));
+            .push((season, kind, file, frames));
     }
     let mut out = Vec::new();
     for (id, group) in groups {
@@ -362,23 +429,32 @@ fn fold_seasonal<K: Copy + PartialEq + std::fmt::Debug>(
                 ));
                 continue;
             }
-            (Some(s), Some(w)) => out.push(Tileset {
-                id,
-                kind,
-                seasonal: true,
-                default: base.unwrap_or(s).3.clone(),
-                summer: s.3.clone(),
-                winter: w.3.clone(),
-            }),
+            (Some(s), Some(w)) => {
+                let d = base.unwrap_or(s);
+                out.push(Tileset {
+                    id,
+                    kind,
+                    seasonal: true,
+                    file: d.2.clone(),
+                    default: d.3[0].clone(),
+                    summer: s.3[0].clone(),
+                    winter: w.3[0].clone(),
+                    summer_frames: s.3.clone(),
+                    winter_frames: w.3.clone(),
+                });
+            }
             (None, None) => {
                 let b = base.expect("a group always has at least one file");
                 out.push(Tileset {
                     id,
                     kind,
                     seasonal: false,
-                    default: b.3.clone(),
-                    summer: b.3.clone(),
-                    winter: b.3.clone(),
+                    file: b.2.clone(),
+                    default: b.3[0].clone(),
+                    summer: b.3[0].clone(),
+                    winter: b.3[0].clone(),
+                    summer_frames: b.3.clone(),
+                    winter_frames: b.3.clone(),
                 });
             }
         }
@@ -578,16 +654,18 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
         &mut errors,
     );
 
-    let autotiles = fold_seasonal(
+    let autotile_items = group_frames(
         autotiles.into_iter().map(|a| (a.id, a.kind, a.file, a.access)).collect(),
         "tileset",
         &mut errors,
     );
-    let singles = fold_seasonal(
+    let autotiles = fold_seasonal(autotile_items, "tileset", &mut errors);
+    let single_items = group_frames(
         singles.into_iter().map(|a| (a.id, (), a.file, a.access)).collect(),
         "tile",
         &mut errors,
     );
+    let singles = fold_seasonal(single_items, "tile", &mut errors);
     for t in &autotiles {
         if singles.iter().any(|s| s.id == t.id) {
             errors.push(format!("`{}` is both an autotile sheet and a single tile. Rename one of them.", t.id));
@@ -611,6 +689,25 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
     let single_accesses: Vec<&proc_macro2::TokenStream> = singles.iter().map(|a| &a.default).collect();
     let single_summer: Vec<&proc_macro2::TokenStream> = singles.iter().map(|a| &a.summer).collect();
     let single_winter: Vec<&proc_macro2::TokenStream> = singles.iter().map(|a| &a.winter).collect();
+
+    let single_cells: Vec<(i32, i32)> = singles
+        .iter()
+        .map(|s| {
+            let disk = assets_path.join(s.file.strip_prefix(&assets_folder_str).unwrap_or(&s.file).trim_start_matches('/'));
+            png_dimensions(&disk)
+                .map(|(w, h)| ((w as i32 / texture_helpers::TILE_SIZE).max(1), (h as i32 / texture_helpers::TILE_SIZE).max(1)))
+                .unwrap_or((1, 1))
+        })
+        .collect();
+    let single_cols: Vec<i32> = single_cells.iter().map(|c| c.0).collect();
+    let single_rows: Vec<i32> = single_cells.iter().map(|c| c.1).collect();
+
+    let single_arr = |frames: &Vec<proc_macro2::TokenStream>| quote! { [#(&#frames),*] };
+    let auto_arr = |frames: &Vec<proc_macro2::TokenStream>| quote! { [#(&#frames as &dyn texture_helpers::Autotile),*] };
+    let single_summer_arr: Vec<_> = singles.iter().map(|a| single_arr(&a.summer_frames)).collect();
+    let single_winter_arr: Vec<_> = singles.iter().map(|a| single_arr(&a.winter_frames)).collect();
+    let auto_summer_arr: Vec<_> = autotiles.iter().map(|a| auto_arr(&a.summer_frames)).collect();
+    let auto_winter_arr: Vec<_> = autotiles.iter().map(|a| auto_arr(&a.winter_frames)).collect();
 
     let seasonal_ids: Vec<&String> = autotiles
         .iter()
@@ -644,6 +741,9 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
         pub const SINGLE_TILES: &[&str] = &[#(#single_ids),*];
 
         pub const SEASONAL_TILESETS: &[&str] = &[#(#seasonal_ids),*];
+
+        /// Size of each single-image tile in 8x8 cells: (id, columns, rows).
+        pub const SINGLE_TILE_CELLS: &[(&str, i32, i32)] = &[#((#single_ids, #single_cols, #single_rows)),*];
 
         #(#nested_structs)*
 
@@ -726,6 +826,50 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
                         #(#single_ids => Some(&#single_winter),)*
                         _ => None,
                     },
+                }
+            }
+
+            pub fn single_tile_frame_in(&self, id: &str, season: texture_helpers::TileSeason, frame: usize) -> Option<&Texture2D> {
+                match season {
+                    texture_helpers::TileSeason::Summer => match id {
+                        #(#single_ids => { let f = #single_summer_arr; Some(f[frame % f.len()]) })*
+                        _ => None,
+                    },
+                    texture_helpers::TileSeason::Winter => match id {
+                        #(#single_ids => { let f = #single_winter_arr; Some(f[frame % f.len()]) })*
+                        _ => None,
+                    },
+                }
+            }
+
+            pub fn single_tiles_frame_in(&self, season: texture_helpers::TileSeason, frame: usize) -> Vec<(&'static str, &Texture2D)> {
+                match season {
+                    texture_helpers::TileSeason::Summer => vec![#((#single_ids, { let f = #single_summer_arr; f[frame % f.len()] })),*],
+                    texture_helpers::TileSeason::Winter => vec![#((#single_ids, { let f = #single_winter_arr; f[frame % f.len()] })),*],
+                }
+            }
+
+            pub fn autotile_frame_in(&self, id: &str, season: texture_helpers::TileSeason, frame: usize) -> Option<&dyn texture_helpers::Autotile> {
+                match season {
+                    texture_helpers::TileSeason::Summer => match id {
+                        #(#ids => { let f = #auto_summer_arr; Some(f[frame % f.len()]) })*
+                        _ => None,
+                    },
+                    texture_helpers::TileSeason::Winter => match id {
+                        #(#ids => { let f = #auto_winter_arr; Some(f[frame % f.len()]) })*
+                        _ => None,
+                    },
+                }
+            }
+
+            pub fn autotile_sheets_frame_in(&self, season: texture_helpers::TileSeason, frame: usize) -> Vec<(&'static str, &dyn texture_helpers::Autotile)> {
+                match season {
+                    texture_helpers::TileSeason::Summer => vec![
+                        #((#ids, { let f = #auto_summer_arr; f[frame % f.len()] })),*
+                    ],
+                    texture_helpers::TileSeason::Winter => vec![
+                        #((#ids, { let f = #auto_winter_arr; f[frame % f.len()] })),*
+                    ],
                 }
             }
 

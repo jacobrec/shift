@@ -42,7 +42,8 @@ pub(super) fn discover_tilesets(env: &Env) -> Vec<TilesetEntry> {
         let blank = TileGrid::new(1, 1);
         let c = Cell::Fixed((*id).to_owned(), 0, 0);
         let swatch = vec![resolve_cell(&blank, 0, 0, &c, level_format::Season::Summer, env.textures, &env.ws.overrides)];
-        out.push(TilesetEntry { id: (*id).to_owned(), name, folder, autotile_grid: None, cols: 1, rows: 1, swatch });
+        let (cols, rows) = game::SINGLE_TILE_CELLS.iter().find(|s| s.0 == *id).map_or((1, 1), |s| (s.1, s.2));
+        out.push(TilesetEntry { id: (*id).to_owned(), name, folder, autotile_grid: None, cols, rows, swatch });
     }
     out.sort_by(|a, b| (&a.folder, &a.name).cmp(&(&b.folder, &b.name)));
     out
@@ -177,6 +178,7 @@ impl Editor {
         if let Some(i) = self.ui.dropdown(d, TILE_DROPDOWN_ID, dr, &items, Some(self.tile_sheet), "(no tilesets)", !items.is_empty()) {
             self.tile_sheet = i;
             self.tile_sel = Some((0, 0));
+            self.tile_sel_size = (1, 1);
         }
         let Some(t) = self.tilesets.get(self.tile_sheet) else { return };
         let (cols, rows) = (t.cols, t.rows);
@@ -221,15 +223,29 @@ impl Editor {
                 d.draw_rectangle_lines_ex(hr, 1.0, Color::WHITE);
                 if self.ui.inp.l_press {
                     self.tile_sel = Some((c, r));
+                    self.tile_sel_size = (1, 1);
+                    self.tile_sel_drag = Some((c, r));
                     self.paint_mode = PaintMode::Tile;
                     picked = Some((c, r));
                 }
             }
         }
+        if let Some((ac, ar)) = self.tile_sel_drag {
+            if self.ui.inp.l_down {
+                let m = self.ui.inp.mouse;
+                let c = (((m.x - sheet_r.x) / scale).floor() as i32).clamp(0, cols - 1);
+                let r = (((m.y - sheet_r.y) / scale).floor() as i32).clamp(0, rows - 1);
+                self.tile_sel = Some((ac.min(c), ar.min(r)));
+                self.tile_sel_size = ((ac - c).abs() + 1, (ar - r).abs() + 1);
+            } else {
+                self.tile_sel_drag = None;
+            }
+        }
         let tid = t.id.clone();
         let tname = t.name.clone();
         if let Some((c, r)) = self.tile_sel {
-            let sr = rect(sheet_r.x + c as f32 * scale, sheet_r.y + r as f32 * scale, scale, scale);
+            let (sw, sh) = self.tile_sel_size;
+            let sr = rect(sheet_r.x + c as f32 * scale, sheet_r.y + r as f32 * scale, scale * sw as f32, scale * sh as f32);
             d.draw_rectangle_lines_ex(sr, 2.0, Color::YELLOW);
             d.draw_rectangle_lines_ex(rect(sr.x - 1.0, sr.y - 1.0, sr.width + 2.0, sr.height + 2.0), 1.0, Color::BLACK);
         }
@@ -237,6 +253,9 @@ impl Editor {
         let hover_txt = hovered.map_or("Hover: -".to_owned(), |(c, r)| format!("Hover: ({c}, {r})"));
         text(d, &hover_txt, x, ly, TEXT);
         let sel_txt = match self.tile_sel {
+            Some((c, r)) if self.tile_sel_size != (1, 1) => {
+                format!("Selected: {tname} ({c}, {r}) {}x{}", self.tile_sel_size.0, self.tile_sel_size.1)
+            }
             Some((c, r)) => format!("Selected: {tname} ({c}, {r})"),
             None => "Selected: -".to_owned(),
         };
@@ -276,6 +295,7 @@ impl Editor {
                 self.tile_sheet = i;
             }
             self.tile_sel = Some((c, r));
+            self.tile_sel_size = (1, 1);
             self.paint_mode = PaintMode::Tile;
             self.note_recent(&id, c, r);
         }

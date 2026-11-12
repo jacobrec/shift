@@ -135,6 +135,25 @@ pub struct Clip {
 }
 
 impl Clip {
+    pub fn rotated(&self, quarter_turns: u8) -> Clip {
+        let mut clip = self.clone();
+        for _ in 0..quarter_turns % 4 {
+            let (w, h) = (clip.w, clip.h);
+            let mut cells = vec![None; clip.cells.len()];
+            for y in 0..h {
+                for x in 0..w {
+                    let cell = clip.cells[(y * w + x) as usize].clone().map(|c| match c.fixed_pos() {
+                        Some((col, row)) => Cell::fixed(c.tileset().to_owned(), col, row, c.rotation() + 1),
+                        None => c,
+                    });
+                    cells[((w - 1 - x) * h + y) as usize] = cell;
+                }
+            }
+            clip = Clip { w: h, h: w, cells };
+        }
+        clip
+    }
+
     pub fn get(&self, x: i32, y: i32) -> Option<&Cell> {
         if x < 0 || y < 0 || x >= self.w || y >= self.h {
             return None;

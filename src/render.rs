@@ -1,4 +1,4 @@
-use crate::{pixels_per_world_unit, Neighbors, TextureManager, AUTOTILE_SHEETS, SINGLE_TILES};
+use crate::{pixels_per_world_unit, Neighbors, TextureManager, AUTOTILE_SHEETS, SINGLE_TILES, SINGLE_TILE_CELLS};
 use level_format::{behavior_of, Behavior, Cell, Overrides, Room, Season, TileGrid, TileLayer};
 use raylib::prelude::*;
 use texture_helpers::{TileSeason, TILE_SIZE};
@@ -157,6 +157,13 @@ fn connects(grid: &TileGrid, overrides: &Overrides, own_id: &str, own: Behavior,
     }
 }
 
+pub const TILE_FRAME_TIME: f32 = 0.2;
+
+pub fn anim_frame() -> usize {
+    let t = unsafe { raylib::ffi::GetTime() } as f32;
+    (t / TILE_FRAME_TIME) as usize
+}
+
 pub fn resolve_cell(
     grid: &TileGrid,
     x: i32,
@@ -168,7 +175,12 @@ pub fn resolve_cell(
 ) -> Option<ResolvedTile> {
     let id = cell.tileset();
     if let Some(i) = SINGLE_TILES.iter().position(|s| *s == id) {
-        return Some(ResolvedTile { sheet: SheetRef::Single(i), src: sheet_rect(0, 0), season, rotation: cell.rotation() });
+        let (col, row) = cell.fixed_pos().unwrap_or((0, 0));
+        let (cols, rows) = SINGLE_TILE_CELLS.iter().find(|s| s.0 == id).map_or((1, 1), |s| (s.1, s.2));
+        if col < 0 || row < 0 || col >= cols || row >= rows {
+            return None;
+        }
+        return Some(ResolvedTile { sheet: SheetRef::Single(i), src: sheet_rect(col, row), season, rotation: cell.rotation() });
     }
     let i = AUTOTILE_SHEETS.iter().position(|s| s.id == id)?;
     let src = match cell {
@@ -202,8 +214,8 @@ pub fn resolve_cell(
 fn tile_texture<'a>(textures: &'a TextureManager, tile: &ResolvedTile) -> Option<&'a Texture2D> {
     let season = tile_season(tile.season);
     match tile.sheet {
-        SheetRef::Autotile(i) => textures.autotile_in(AUTOTILE_SHEETS[i].id, season).map(|a| a.texture()),
-        SheetRef::Single(i) => textures.single_tile_in(SINGLE_TILES[i], season),
+        SheetRef::Autotile(i) => textures.autotile_frame_in(AUTOTILE_SHEETS[i].id, season, anim_frame()).map(|a| a.texture()),
+        SheetRef::Single(i) => textures.single_tile_frame_in(SINGLE_TILES[i], season, anim_frame()),
     }
 }
 
@@ -253,8 +265,9 @@ pub fn draw_layer(
     tint: Color,
 ) {
     let season = tile_season(cache.season);
-    let sheets = textures.autotile_sheets_in(season);
-    let singles = textures.single_tiles_in(season);
+    let frame = anim_frame();
+    let sheets = textures.autotile_sheets_frame_in(season, frame);
+    let singles = textures.single_tiles_frame_in(season, frame);
     let cells = &cache.layers[layer.index()];
     let (w, h) = (cache.width, cache.height);
     let wx0 = visible.x0.max(0);

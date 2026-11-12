@@ -35,9 +35,9 @@ pub fn tileset_infos() -> Vec<level_format::TilesetInfo> {
         })
         .collect();
     v.extend(
-        SINGLE_TILES
+        SINGLE_TILE_CELLS
             .iter()
-            .map(|id| level_format::TilesetInfo { id: (*id).to_owned(), cols: 1, rows: 1 }),
+            .map(|(id, cols, rows)| level_format::TilesetInfo { id: (*id).to_owned(), cols: *cols, rows: *rows }),
     );
     v
 }

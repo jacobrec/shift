@@ -94,6 +94,34 @@ impl Editor {
         }
     }
 
+    pub fn tile_stamp(&self) -> Option<super::tile_ops::Clip> {
+        if self.paint_mode != PaintMode::Tile || self.tile_sel_size == (1, 1) {
+            return None;
+        }
+        let (c0, r0) = self.tile_sel?;
+        let t = self.tilesets.get(self.tile_sheet)?;
+        let (w, h) = self.tile_sel_size;
+        let mut cells = vec![None; (w * h) as usize];
+        for dr in 0..h {
+            for dc in 0..w {
+                let (c, r) = (c0 + dc, r0 + dr);
+                if c < t.cols && r < t.rows {
+                    cells[((h - 1 - dr) * w + dc) as usize] = Some(Cell::Fixed(t.id.clone(), c, r));
+                }
+            }
+        }
+        Some(super::tile_ops::Clip { w, h, cells }.rotated(self.tile_rotation))
+    }
+
+    fn place_stamp(&mut self, env: &mut Env, clip: super::tile_ops::Clip, cell: (i32, i32)) {
+        let LayerSel::Tile(layer) = self.active else { return };
+        let (ox, oy) = (cell.0 - clip.w / 2, cell.1 - clip.h / 2);
+        let season = self.season;
+        self.edit_room(env, format!("place tiles ({})", self.active.label()), |room| {
+            super::tile_ops::paste(room.layer_mut(layer).get_mut(season), &clip, ox, oy);
+        });
+    }
+
     pub fn terrain_is_single(&self) -> bool {
         self.terrain_sel
             .as_deref()
@@ -271,6 +299,7 @@ impl Editor {
                     self.tile_sheet = i;
                 }
                 self.tile_sel = Some((col, row));
+                self.tile_sel_size = (1, 1);
                 self.note_recent(&id, col, row);
                 self.say(&format!("Picked {id} ({col}, {row})"));
             }
@@ -519,7 +548,10 @@ impl Editor {
             (Tool::Rect, _, true) => self.drag = Drag::Rect { anchor: cell, erase: true },
             (Tool::Fill, true, _) => self.do_fill(env, cell, false),
             (Tool::Fill, _, true) => self.do_fill(env, cell, true),
-            (Tool::Brush, true, _) => self.start_stroke(env, false, false, cell),
+            (Tool::Brush, true, _) => match self.tile_stamp() {
+                Some(clip) => self.place_stamp(env, clip, cell),
+                None => self.start_stroke(env, false, false, cell),
+            },
             (Tool::Brush, _, true) => self.start_stroke(env, true, true, cell),
             (Tool::Erase, true, _) => self.start_stroke(env, false, true, cell),
             (Tool::Eyedropper, true, _) => self.pick_cell(env, cell),
@@ -1063,6 +1095,23 @@ impl Editor {
                         let r = self.cell_rect(cx, cy, 1, 1);
                         d.draw_rectangle_lines_ex(r, 2.0, Color::RED);
                         d.gui_label(rect(r.x + 2.0, r.y - 20.0, 120.0, 18.0), &format!("#137#{why}"));
+                        return;
+                    }
+                }
+                if self.tool == Tool::Brush {
+                    if let Some(clip) = self.tile_stamp() {
+                        let (ox, oy) = (cx - clip.w / 2, cy - clip.h / 2);
+                        let blank = level_format::TileGrid::new(1, 1);
+                        for y in 0..clip.h {
+                            for x in 0..clip.w {
+                                let Some(cell) = clip.get(x, y) else { continue };
+                                let Some(t) = game::render::resolve_cell(&blank, 0, 0, cell, self.season, env.textures, &env.ws.overrides) else { continue };
+                                let r = self.cell_rect(ox + x, oy + y, 1, 1);
+                                draw_resolved_px(d, env.textures, &t, r.x, r.y, r.width, Color::new(255, 255, 255, 170));
+                            }
+                        }
+                        let r = self.cell_rect(ox, oy, clip.w, clip.h);
+                        d.draw_rectangle_lines_ex(r, 2.0, Color::WHITE);
                         return;
                     }
                 }
