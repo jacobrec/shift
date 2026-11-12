@@ -763,8 +763,6 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
                 ]
             }
 
-            /// Every image in `backgrounds/<season>`, furthest layer first. Files are ordered by name,
-            /// descending, so Photoshop-style exports (`Layer_0000_9` in front, `Layer_0011_0` at the back) work as-is.
             pub fn background_layers_in(&self, season: texture_helpers::TileSeason) -> Vec<&Texture2D> {
                 match season {
                     texture_helpers::TileSeason::Summer => vec![#(&self.backgrounds.summer.#summer_background_fields),*],

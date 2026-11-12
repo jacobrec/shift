@@ -1,11 +1,13 @@
 pub mod birds;
 pub mod dust_puff;
+pub mod snowfall;
 pub mod sprinkles;
 
 use raylib::prelude::*;
 
 pub use birds::BirdFlock;
 pub use dust_puff::DustPuff;
+pub use snowfall::{SnowDepth, Snowfall};
 pub use sprinkles::{Sprinkles, CARROT_PALETTE};
 
 pub type Canvas<'a, 'b> = RaylibMode2D<'a, RaylibDrawHandle<'b>>;

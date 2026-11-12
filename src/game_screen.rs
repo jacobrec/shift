@@ -1,7 +1,8 @@
 use crate::player::Player;
+use crate::effects::SnowDepth;
 use crate::render::{draw_bounceshroom_px, draw_backgrounds, draw_carrot_on_tile, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, TileLayer, Trigger};
+use level_format::{Entity, Season, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -188,6 +189,7 @@ pub struct GameScreen {
     camera_velocity: Vector2,
     screen_width: f32,
     screen_height: f32,
+    snow: crate::effects::Snowfall,
 }
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
@@ -222,6 +224,7 @@ impl GameScreen {
                 zoom: 2.0,
             },
             camera_velocity: Vector2::zero(),
+            snow: crate::effects::Snowfall::new(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -284,6 +287,7 @@ impl Screen for GameScreen {
             ctx.world_state.update(dt, &ctx.controller);
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
+        self.snow.update(dt);
 
         let (px, py) = player_center_px(ctx);
         let wanted = clamp_to_room(&self.camera, ctx, Vector2::new(px, py));
@@ -325,17 +329,18 @@ impl Screen for GameScreen {
             ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
             self.camera.zoom,
         );
+        let visible = VisibleRect::from_camera(&self.camera, sw, sh);
+        let cache = ws.render_cache.as_ref();
+        let layer = |d2: &mut RaylibMode2D<RaylibDrawHandle>, l: TileLayer| {
+            if let Some(cache) = cache {
+                draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
+            }
+        };
+        let snow_scale = ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom;
+        let snowing = ws.season == Season::Winter;
+
         {
             let mut d2 = d.begin_mode2D(self.camera);
-            let visible = VisibleRect::from_camera(&self.camera, sw, sh);
-            let mut shader = ctx.render_state.player_shader.borrow_mut();
-
-            let cache = ws.render_cache.as_ref();
-            let layer = |d2: &mut RaylibMode2D<RaylibDrawHandle>, l: TileLayer| {
-                if let Some(cache) = cache {
-                    draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
-                }
-            };
             if let Some(cache) = cache {
                 let off = from_center * (1.0 - BACKGROUND_PARALLAX);
                 let mut bg_cam = self.camera;
@@ -354,6 +359,15 @@ impl Screen for GameScreen {
                     raylib::ffi::rlPopMatrix();
                 }
             }
+        }
+
+        if snowing {
+            self.snow.draw(&mut d, &ctx.textures, sw, sh, self.camera.target, self.camera.zoom, snow_scale, SnowDepth::Far);
+        }
+
+        {
+            let mut d2 = d.begin_mode2D(self.camera);
+            let mut shader = ctx.render_state.player_shader.borrow_mut();
             draw_entities(&mut d2, ctx);
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
@@ -378,6 +392,10 @@ impl Screen for GameScreen {
                 ctx.debug_enabled,
             );
             layer(&mut d2, TileLayer::Foreground);
+        }
+
+        if snowing {
+            self.snow.draw(&mut d, &ctx.textures, sw, sh, self.camera.target, self.camera.zoom, snow_scale, SnowDepth::Near);
         }
 
         if let Some((name, alpha)) = ws.room_banner() {
