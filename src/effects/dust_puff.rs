@@ -1,3 +1,4 @@
+use super::{Canvas, Effect};
 use raylib::prelude::*;
 
 const LIFETIME: f32 = 0.2;
@@ -19,15 +20,18 @@ impl DustPuff {
         DustPuff { center, color, age: 0.0 }
     }
 
-    pub fn update(&mut self, dt: f32) {
+}
+
+impl Effect for DustPuff {
+    fn update(&mut self, dt: f32) {
         self.age += dt;
     }
 
-    pub fn finished(&self) -> bool {
+    fn finished(&self) -> bool {
         self.age >= LIFETIME
     }
 
-    pub fn draw(&self, d: &mut impl RaylibDraw, pixels_per_world_unit: f32) {
+    fn draw(&self, d: &mut Canvas, pixels_per_world_unit: f32) {
         let t = (self.age / LIFETIME).clamp(0.0, 1.0);
         let eased = 1.0 - (1.0 - t) * (1.0 - t);
         let radius = START_RADIUS + (END_RADIUS - START_RADIUS) * eased;

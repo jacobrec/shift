@@ -1,50 +1,17 @@
 pub mod birds;
-pub mod sprinkles;
 pub mod dust_puff;
+pub mod sprinkles;
 
 use raylib::prelude::*;
 
 pub use birds::BirdFlock;
-pub use sprinkles::{Sprinkles, CARROT_PALETTE};
 pub use dust_puff::DustPuff;
+pub use sprinkles::{Sprinkles, CARROT_PALETTE};
 
-#[derive(Clone, Debug)]
-pub enum Effect {
-    DustPuff(DustPuff),
-    Sprinkles(Sprinkles),
-}
+pub type Canvas<'a, 'b> = RaylibMode2D<'a, RaylibDrawHandle<'b>>;
 
-impl Effect {
-    pub fn update(&mut self, dt: f32) {
-        match self {
-            Effect::DustPuff(e) => e.update(dt),
-            Effect::Sprinkles(e) => e.update(dt),
-        }
-    }
-
-    pub fn finished(&self) -> bool {
-        match self {
-            Effect::DustPuff(e) => e.finished(),
-            Effect::Sprinkles(e) => e.finished(),
-        }
-    }
-
-    pub fn draw(&self, d: &mut impl RaylibDraw, pixels_per_world_unit: f32) {
-        match self {
-            Effect::DustPuff(e) => e.draw(d, pixels_per_world_unit),
-            Effect::Sprinkles(e) => e.draw(d, pixels_per_world_unit),
-        }
-    }
-}
-
-impl From<DustPuff> for Effect {
-    fn from(e: DustPuff) -> Self {
-        Effect::DustPuff(e)
-    }
-}
-
-impl From<Sprinkles> for Effect {
-    fn from(e: Sprinkles) -> Self {
-        Effect::Sprinkles(e)
-    }
+pub trait Effect {
+    fn update(&mut self, dt: f32);
+    fn finished(&self) -> bool;
+    fn draw(&self, d: &mut Canvas, pixels_per_world_unit: f32);
 }

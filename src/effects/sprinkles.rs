@@ -1,4 +1,5 @@
 use rand::RngExt;
+use super::{Canvas, Effect};
 use raylib::prelude::*;
 
 const LIFETIME: f32 = 0.5;
@@ -31,15 +32,18 @@ impl Sprinkles {
         Self { center, particles, age: 0.0 }
     }
 
-    pub fn update(&mut self, dt: f32) {
+}
+
+impl Effect for Sprinkles {
+    fn update(&mut self, dt: f32) {
         self.age += dt;
     }
 
-    pub fn finished(&self) -> bool {
+    fn finished(&self) -> bool {
         self.age >= LIFETIME
     }
 
-    pub fn draw(&self, d: &mut impl RaylibDraw, pixels_per_world_unit: f32) {
+    fn draw(&self, d: &mut Canvas, pixels_per_world_unit: f32) {
         let age = self.age;
         let t = (age / LIFETIME).clamp(0.0, 1.0);
         let travel = (1.0 - (-DRAG * age).exp()) / DRAG;

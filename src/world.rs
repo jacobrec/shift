@@ -140,7 +140,7 @@ pub struct WorldState {
     pub room_banner: Option<(String, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
     pub following_carrots: Vec<FollowingCarrot>,
-    pub effects: Vec<crate::effects::Effect>,
+    pub effects: Vec<Box<dyn crate::effects::Effect>>,
     pub flocks: Vec<crate::effects::BirdFlock>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
@@ -260,6 +260,10 @@ impl WorldState {
         self.sprinklesed(room, id) || self.following_carrots.iter().any(|c| c.room == room && c.id == id)
     }
 
+    pub fn spawn_effect(&mut self, effect: impl crate::effects::Effect + 'static) {
+        self.effects.push(Box::new(effect));
+    }
+
     pub fn reset_carrots(&mut self) {
         self.collected_carrots.clear();
         self.following_carrots.clear();
@@ -275,8 +279,9 @@ impl WorldState {
             return;
         }
         if self.player.on_ground {
-            for c in self.following_carrots.drain(..) {
-                self.effects.push(crate::effects::Sprinkles::new(c.pos, &crate::effects::CARROT_PALETTE).into());
+            let collected: Vec<FollowingCarrot> = self.following_carrots.drain(..).collect();
+            for c in collected {
+                self.spawn_effect(crate::effects::Sprinkles::new(c.pos, &crate::effects::CARROT_PALETTE));
                 self.collected_carrots.insert((c.room, c.id));
             }
             return;
@@ -517,7 +522,7 @@ impl WorldState {
                 Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
                 Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
             };
-            self.effects.push(crate::effects::DustPuff::new(feet, color).into());
+            self.spawn_effect(crate::effects::DustPuff::new(feet, color));
         }
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {
