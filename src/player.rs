@@ -3,9 +3,9 @@ use crate::terrain::Terrain;
 use raylib::prelude::*;
 
 pub const ACCEL: f32 = 50.0;
-pub const SPEED: f32 = 12.0;
+pub const SPEED: f32 = 10.0;
 pub const MIN_SPEED: f32 = 2.0;
-pub const JUMP_VELOCITY: f32 = -15.0;
+pub const JUMP_VELOCITY: f32 = -14.0;
 pub const TERMINAL_VELOCITY: f32 = 35.0;
 pub const GRAVITY: f32 = 40.625;
 pub const JUMP_GRAVITY_REDUCTION: f32 = 0.85;
