@@ -1,8 +1,8 @@
 use crate::player::Player;
-use crate::effects::SnowDepth;
+use crate::effects::{Layer, View};
 use crate::render::{draw_bounceshroom_px, draw_backgrounds, draw_carrot_on_tile, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, Season, TileLayer, Trigger};
+use level_format::{Entity, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -189,8 +189,7 @@ pub struct GameScreen {
     camera_velocity: Vector2,
     screen_width: f32,
     screen_height: f32,
-    snow: crate::effects::Snowfall,
-    pollen: crate::effects::Pollen,
+    ambient: crate::effects::Ambient,
 }
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
@@ -225,8 +224,7 @@ impl GameScreen {
                 zoom: 2.0,
             },
             camera_velocity: Vector2::zero(),
-            snow: crate::effects::Snowfall::new(),
-            pollen: crate::effects::Pollen::new(),
+            ambient: crate::effects::Ambient::new(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -289,8 +287,7 @@ impl Screen for GameScreen {
             ctx.world_state.update(dt, &ctx.controller);
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
-        self.snow.update(dt);
-        self.pollen.update(dt);
+        self.ambient.update(dt, ctx.world_state.season);
 
         let (px, py) = player_center_px(ctx);
         let wanted = clamp_to_room(&self.camera, ctx, Vector2::new(px, py));
@@ -339,8 +336,12 @@ impl Screen for GameScreen {
                 draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
             }
         };
-        let snow_scale = ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom;
-        let snowing = ws.season == Season::Winter;
+        let view = View {
+            screen: Vector2::new(sw, sh),
+            camera_target: self.camera.target,
+            zoom: self.camera.zoom,
+            pixel_scale: ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
+        };
 
         {
             let mut d2 = d.begin_mode2D(self.camera);
@@ -364,11 +365,7 @@ impl Screen for GameScreen {
             }
         }
 
-        if snowing {
-            self.snow.draw(&mut d, &ctx.textures, sw, sh, self.camera.target, self.camera.zoom, snow_scale, SnowDepth::Far);
-        } else {
-            self.pollen.draw(&mut d, sw, sh, self.camera.target, self.camera.zoom, snow_scale);
-        }
+        self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Behind, ws.season);
 
         {
             let mut d2 = d.begin_mode2D(self.camera);
@@ -399,9 +396,7 @@ impl Screen for GameScreen {
             layer(&mut d2, TileLayer::Foreground);
         }
 
-        if snowing {
-            self.snow.draw(&mut d, &ctx.textures, sw, sh, self.camera.target, self.camera.zoom, snow_scale, SnowDepth::Near);
-        }
+        self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);
 
         if let Some((name, alpha)) = ws.room_banner() {
             let size = 40;

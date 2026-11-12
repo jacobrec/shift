@@ -1,3 +1,4 @@
+use super::parallax::{lerp_range, Layer, Particle, View};
 use crate::TextureManager;
 use rand::RngExt;
 use raylib::prelude::*;
@@ -11,28 +12,16 @@ const FLAKE_VARIANTS: usize = 7;
 const FAR_VARIANT: usize = 0;
 const MIN_FALL: f32 = 2.5;
 const MAX_FALL: f32 = 5.0;
-const MAX_SWAY: f32 = 0.8;
-const MIN_SWAY_RATE: f32 = 0.6;
-const MAX_SWAY_RATE: f32 = 1.6;
-const PIXEL: f32 = 8.0;
-
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SnowDepth {
-    Far,
-    Near,
-}
+const SWAY: std::ops::Range<f32> = 0.0..0.8;
+const SWAY_RATE: std::ops::Range<f32> = 0.6..1.6;
 
 #[derive(Clone, Debug)]
 struct Flake {
-    nx: f32,
-    ny: f32,
-    parallax: f32,
+    particle: Particle,
     fall: f32,
-    sway: f32,
-    sway_rate: f32,
-    phase: f32,
     variant: usize,
+    far: bool,
+    alpha: u8,
 }
 
 #[derive(Clone, Debug)]
@@ -60,19 +49,19 @@ impl Snowfall {
         let flakes = (0..FLAKES)
             .map(|_| {
                 let far = rng.random_range(0.0..1.0) < FAR_SHARE;
+                let parallax = if far { MIN_PARALLAX..DEPTH_SPLIT } else { DEPTH_SPLIT..MAX_PARALLAX };
+                let particle = Particle::random(&mut rng, parallax, SWAY, SWAY_RATE);
+                let alpha = if far {
+                    lerp_range(particle.parallax, MIN_PARALLAX, DEPTH_SPLIT, 110.0, 180.0)
+                } else {
+                    lerp_range(particle.parallax, DEPTH_SPLIT, MAX_PARALLAX, 180.0, 255.0)
+                };
                 Flake {
-                    nx: rng.random_range(0.0..1.0),
-                    ny: rng.random_range(0.0..1.0),
-                    parallax: if far {
-                        rng.random_range(MIN_PARALLAX..DEPTH_SPLIT)
-                    } else {
-                        rng.random_range(DEPTH_SPLIT..MAX_PARALLAX)
-                    },
+                    particle,
                     fall: rng.random_range(MIN_FALL..MAX_FALL),
-                    sway: rng.random_range(0.0..MAX_SWAY),
-                    sway_rate: rng.random_range(MIN_SWAY_RATE..MAX_SWAY_RATE),
-                    phase: rng.random_range(0.0..std::f32::consts::TAU),
                     variant: if far { FAR_VARIANT } else { rng.random_range(1..FLAKE_VARIANTS) },
+                    far,
+                    alpha: alpha as u8,
                 }
             })
             .collect();
@@ -83,44 +72,20 @@ impl Snowfall {
         self.time += dt;
     }
 
-    pub fn draw(
-        &self,
-        d: &mut impl RaylibDraw,
-        textures: &TextureManager,
-        screen_w: f32,
-        screen_h: f32,
-        camera_target: Vector2,
-        zoom: f32,
-        pixel_scale: f32,
-        depth: SnowDepth,
-    ) {
+    pub fn draw(&self, d: &mut impl RaylibDraw, textures: &TextureManager, view: &View, layer: Layer) {
         let tex = flake_textures(textures);
-        let margin = PIXEL * pixel_scale;
-        let (wrap_w, wrap_h) = (screen_w + margin * 2.0, screen_h + margin * 2.0);
-        for f in &self.flakes {
-            if (f.parallax < DEPTH_SPLIT) != (depth == SnowDepth::Far) {
-                continue;
-            }
-            let sway = (self.time * f.sway_rate + f.phase).sin() * f.sway * PIXEL * pixel_scale;
-            let x = (f.nx * wrap_w + sway - camera_target.x * zoom * f.parallax).rem_euclid(wrap_w) - margin;
-            let y = (f.ny * wrap_h + self.time * f.fall * PIXEL * pixel_scale - camera_target.y * zoom * f.parallax)
-                .rem_euclid(wrap_h)
-                - margin;
-            let t = tex[f.variant % tex.len()];
-            let alpha = if f.parallax < DEPTH_SPLIT {
-                110.0 + 70.0 * (f.parallax - MIN_PARALLAX) / (DEPTH_SPLIT - MIN_PARALLAX)
-            } else {
-                180.0 + 75.0 * (f.parallax - DEPTH_SPLIT) / (MAX_PARALLAX - DEPTH_SPLIT)
-            };
-            let size = PIXEL * pixel_scale;
-            let dest = Rectangle::new((x / pixel_scale).round() * pixel_scale, (y / pixel_scale).round() * pixel_scale, size, size);
+        let unit = view.unit();
+        for f in self.flakes.iter().filter(|f| f.far == (layer == Layer::Behind)) {
+            let offset = Vector2::new(f.particle.wobble_at(self.time, unit), self.time * f.fall * unit);
+            let pos = view.pos(&f.particle, offset);
+            let t = tex[f.variant];
             d.draw_texture_pro(
                 t,
                 Rectangle::new(0.0, 0.0, t.width as f32, t.height as f32),
-                dest,
+                Rectangle::new(pos.x, pos.y, unit, unit),
                 Vector2::zero(),
                 0.0,
-                Color::new(255, 255, 255, alpha as u8),
+                Color::new(255, 255, 255, f.alpha),
             );
         }
     }

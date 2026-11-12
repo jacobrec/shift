@@ -1,5 +1,6 @@
 use crate::terrain::{Terrain, Tile};
 use crate::TextureManager;
+use rand::RngExt;
 use raylib::prelude::*;
 
 const BIRDS_PER_FLOCK: usize = 3;
@@ -15,21 +16,6 @@ const IDLE_MAX: f32 = 2.2;
 const FLY_TIME: f32 = 2.5;
 const FLAP_TIME: f32 = 0.08;
 const FLEE_STAGGER: f32 = 0.18;
-
-struct Rng(u32);
-
-impl Rng {
-    fn next(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 17;
-        self.0 ^= self.0 << 5;
-        (self.0 % 10_000) as f32 / 10_000.0
-    }
-
-    fn range(&mut self, lo: f32, hi: f32) -> f32 {
-        lo + (hi - lo) * self.next()
-    }
-}
 
 #[derive(Clone, Copy, Debug)]
 enum State {
@@ -53,19 +39,6 @@ struct Bird {
 pub struct BirdFlock {
     home: Vector2,
     birds: Vec<Bird>,
-    rng: Rng,
-}
-
-impl Clone for Rng {
-    fn clone(&self) -> Self {
-        Rng(self.0)
-    }
-}
-
-impl std::fmt::Debug for Rng {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Rng")
-    }
 }
 
 fn find_ground(terrain: &Terrain, x: f32, from_y: f32, up: i32, down: i32) -> Option<f32> {
@@ -79,23 +52,22 @@ fn find_ground(terrain: &Terrain, x: f32, from_y: f32, up: i32, down: i32) -> Op
 
 impl BirdFlock {
     pub fn new(home: Vector2, terrain: &Terrain) -> Self {
-        let seed = (home.x * 73.0 + home.y * 151.0) as i32 as u32 ^ 0x9E37_79B9;
-        let mut rng = Rng(seed | 1);
+        let mut rng = rand::rng();
         let birds = (0..BIRDS_PER_FLOCK)
             .map(|i| {
-                let offset = (i as f32 - 1.0) * 1.1 + rng.range(-0.3, 0.3);
+                let offset = (i as f32 - 1.0) * 1.1 + rng.random_range(-0.3..0.3);
                 let x = home.x + offset;
                 let ground_y = find_ground(terrain, x, home.y, 2, 6).unwrap_or(home.y);
                 Bird {
                     pos: Vector2::new(x, ground_y),
                     ground_y,
-                    facing: if rng.next() < 0.5 { -1.0 } else { 1.0 },
+                    facing: if rng.random_bool(0.5) { -1.0 } else { 1.0 },
                     flap: 0.0,
-                    state: State::Idle { timer: rng.range(0.0, IDLE_MAX) },
+                    state: State::Idle { timer: rng.random_range(0.0..IDLE_MAX) },
                 }
             })
             .collect();
-        BirdFlock { home, birds, rng }
+        BirdFlock { home, birds }
     }
 
     pub fn gone(&self) -> bool {
@@ -116,6 +88,7 @@ impl BirdFlock {
         }
 
         let home = self.home;
+        let mut rng = rand::rng();
         for b in &mut self.birds {
             match b.state {
                 State::Idle { timer } => {
@@ -124,15 +97,15 @@ impl BirdFlock {
                         b.state = State::Idle { timer };
                         continue;
                     }
-                    let mut dir = if self.rng.next() < 0.5 { -1.0 } else { 1.0 };
+                    let mut dir = if rng.random_bool(0.5) { -1.0 } else { 1.0 };
                     if (b.pos.x - home.x).abs() > WANDER_RADIUS {
                         dir = (home.x - b.pos.x).signum();
                     }
-                    let to_x = b.pos.x + dir * self.rng.range(HOP_REACH * 0.5, HOP_REACH);
+                    let to_x = b.pos.x + dir * rng.random_range(HOP_REACH * 0.5..HOP_REACH);
                     b.facing = dir;
                     b.state = match find_ground(terrain, to_x, b.ground_y, STEP_UP, STEP_DOWN) {
                         Some(to_y) => State::Hop { t: 0.0, from: Vector2::new(b.pos.x, b.ground_y), to: Vector2::new(to_x, to_y) },
-                        None => State::Idle { timer: self.rng.range(IDLE_MIN, IDLE_MAX) },
+                        None => State::Idle { timer: rng.random_range(IDLE_MIN..IDLE_MAX) },
                     };
                 }
                 State::Hop { t, from, to } => {
@@ -140,7 +113,7 @@ impl BirdFlock {
                     if t >= 1.0 {
                         b.pos = to;
                         b.ground_y = to.y;
-                        b.state = State::Idle { timer: self.rng.range(IDLE_MIN, IDLE_MAX) };
+                        b.state = State::Idle { timer: rng.random_range(IDLE_MIN..IDLE_MAX) };
                     } else {
                         let rise = (from.y - to.y).max(0.0);
                         let arc = (t * std::f32::consts::PI).sin() * (HOP_HEIGHT + rise);
@@ -156,7 +129,7 @@ impl BirdFlock {
                     }
                     let away = if b.pos.x >= player_center.x { 1.0 } else { -1.0 };
                     b.facing = away;
-                    let vel = Vector2::new(away * self.rng.range(3.0, 6.0), -self.rng.range(6.0, 9.0));
+                    let vel = Vector2::new(away * rng.random_range(3.0..6.0), -rng.random_range(6.0..9.0));
                     b.state = State::Fly { age: 0.0, vel };
                 }
                 State::Fly { age, vel } => {

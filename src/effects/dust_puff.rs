@@ -1,4 +1,4 @@
-use super::{Canvas, Effect};
+use super::{Canvas, Effect, PIXEL};
 use raylib::prelude::*;
 
 const LIFETIME: f32 = 0.2;
@@ -6,7 +6,6 @@ const PARTICLES: usize = 20;
 const START_RADIUS: f32 = 0.15;
 const END_RADIUS: f32 = 1.0;
 const RING_SQUASH: f32 = 0.3;
-const PIXEL: f32 = 8.0;
 
 #[derive(Clone, Debug)]
 pub struct DustPuff {

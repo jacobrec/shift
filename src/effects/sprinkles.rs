@@ -1,5 +1,5 @@
 use rand::RngExt;
-use super::{Canvas, Effect};
+use super::{Canvas, Effect, PIXEL};
 use raylib::prelude::*;
 
 const LIFETIME: f32 = 0.5;
@@ -9,7 +9,6 @@ const MAX_SPEED: f32 = 9.0;
 const DRAG: f32 = 4.5;
 const GRAVITY: f32 = 16.0;
 const FADE_START: f32 = 0.5;
-const PIXEL: f32 = 8.0;
 
 #[derive(Clone, Debug)]
 pub struct Sprinkles {
