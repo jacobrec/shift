@@ -742,7 +742,6 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
 
         pub const SEASONAL_TILESETS: &[&str] = &[#(#seasonal_ids),*];
 
-        /// Size of each single-image tile in 8x8 cells: (id, columns, rows).
         pub const SINGLE_TILE_CELLS: &[(&str, i32, i32)] = &[#((#single_ids, #single_cols, #single_rows)),*];
 
         #(#nested_structs)*

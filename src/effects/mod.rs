@@ -1,5 +1,6 @@
 pub mod birds;
 pub mod dust_puff;
+pub mod pollen;
 pub mod snowfall;
 pub mod sprinkles;
 
@@ -7,6 +8,7 @@ use raylib::prelude::*;
 
 pub use birds::BirdFlock;
 pub use dust_puff::DustPuff;
+pub use pollen::Pollen;
 pub use snowfall::{SnowDepth, Snowfall};
 pub use sprinkles::{Sprinkles, CARROT_PALETTE};
 

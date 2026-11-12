@@ -190,6 +190,7 @@ pub struct GameScreen {
     screen_width: f32,
     screen_height: f32,
     snow: crate::effects::Snowfall,
+    pollen: crate::effects::Pollen,
 }
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
@@ -225,6 +226,7 @@ impl GameScreen {
             },
             camera_velocity: Vector2::zero(),
             snow: crate::effects::Snowfall::new(),
+            pollen: crate::effects::Pollen::new(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -288,6 +290,7 @@ impl Screen for GameScreen {
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
         self.snow.update(dt);
+        self.pollen.update(dt);
 
         let (px, py) = player_center_px(ctx);
         let wanted = clamp_to_room(&self.camera, ctx, Vector2::new(px, py));
@@ -363,6 +366,8 @@ impl Screen for GameScreen {
 
         if snowing {
             self.snow.draw(&mut d, &ctx.textures, sw, sh, self.camera.target, self.camera.zoom, snow_scale, SnowDepth::Far);
+        } else {
+            self.pollen.draw(&mut d, sw, sh, self.camera.target, self.camera.zoom, snow_scale);
         }
 
         {

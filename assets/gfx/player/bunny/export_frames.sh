@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Exports every frame of every .aseprite file in ./aseprite to ./<name>_f<N>.png
-# (N starts at 0), e.g. aseprite/walk.aseprite -> walk_f0.png, walk_f1.png, ...
-#
-# Usage: ./export_frames.sh [output_dir]
-# Set ASEPRITE=/path/to/aseprite if the binary isn't found automatically.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
