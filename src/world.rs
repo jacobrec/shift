@@ -130,6 +130,8 @@ pub struct WorldState {
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
+    pub effects: Vec<crate::effects::DustPuff>,
+    pub flocks: Vec<crate::effects::BirdFlock>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
 
@@ -209,6 +211,8 @@ impl WorldState {
             camera_snap: true,
             room_banner: None,
             ground_offsets: std::collections::BTreeMap::new(),
+            effects: Vec::new(),
+            flocks: Vec::new(),
             bounce_cooldown: 0.0,
             bounce_anim: None,
             transition: Transition::None,
@@ -283,6 +287,7 @@ impl WorldState {
         let changed = self.room_id != id;
         self.room_id = id.to_owned();
         self.transition = Transition::None;
+        self.effects.clear();
         self.rebuild_terrain();
         self.render_dirty = true;
         self.camera_snap = true;
@@ -321,6 +326,21 @@ impl WorldState {
         self.terrain = match self.level.rooms.get(&self.room_id) {
             Some(room) => Terrain::from_room(room, self.season, &self.overrides),
             None => Terrain::empty(0, 0),
+        };
+        self.flocks = match self.level.rooms.get(&self.room_id) {
+            Some(room) => room
+                .entities
+                .get(self.season)
+                .iter()
+                .filter_map(|e| match e {
+                    Entity::Birds { x, y, .. } => Some(crate::effects::BirdFlock::new(
+                        Vector2::new(*x as f32 + 0.5, (room.height - y) as f32),
+                        &self.terrain,
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            None => Vec::new(),
         };
     }
 
@@ -389,6 +409,16 @@ impl WorldState {
     pub fn update(&mut self, dt: f32, controller: &Controller) {
         self.flash = (self.flash - dt).max(0.0);
         self.bounce_cooldown = (self.bounce_cooldown - dt).max(0.0);
+        for effect in &mut self.effects {
+            effect.update(dt);
+        }
+        self.effects.retain(|e| !e.finished());
+        let p = &self.player;
+        let player_center = Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height / 2.0);
+        for flock in &mut self.flocks {
+            flock.update(dt, player_center, &self.terrain);
+        }
+        self.flocks.retain(|f| !f.gone());
         if let Some((_, t)) = &mut self.bounce_anim {
             *t += dt;
             if *t >= BOUNCE_ANIM_TIME {
@@ -426,6 +456,16 @@ impl WorldState {
             self.player.update(dt, &self.terrain, &auto);
         } else {
             self.player.update(dt, &self.terrain, controller);
+        }
+
+        if self.player.air_jumped {
+            let p = &self.player;
+            let feet = Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height);
+            let color = match self.season {
+                Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
+                Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
+            };
+            self.effects.push(crate::effects::DustPuff::new(feet, color));
         }
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {

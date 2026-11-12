@@ -345,6 +345,12 @@ impl Screen for GameScreen {
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
             draw_decorations(&mut d2, ctx);
+            for flock in &ws.flocks {
+                flock.draw(&mut d2, &ctx.textures, ppw);
+            }
+            for effect in &ws.effects {
+                effect.draw(&mut d2, ppw);
+            }
             render_player(
                 &mut d2,
                 &ws.player,

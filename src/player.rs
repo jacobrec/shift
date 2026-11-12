@@ -51,6 +51,7 @@ pub struct Player {
     pub time: f32,
 
     pub air_jumps: i32,
+    pub air_jumped: bool,
 
     pub gravity_reduction: f32,
 
@@ -79,6 +80,7 @@ impl Player {
             time: 0.0,
 
             air_jumps: 0,
+            air_jumped: false,
 
             gravity_reduction: 1.0,
             landing_speed: Vector2::zero(),
@@ -100,6 +102,7 @@ impl Player {
         let input_dir = controller.input_dir;
 
         self.time += dt;
+        self.air_jumped = false;
 
         self.height = BASE_HEIGHT;
         self.width = BASE_WIDTH;
@@ -150,6 +153,7 @@ impl Player {
             && !self.within_grace(self.last_action_at, ACTION_COOLDOWN)
         {
             self.air_jumps -= 1;
+            self.air_jumped = true;
             self.jump(1.0);
         }
 

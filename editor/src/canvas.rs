@@ -853,6 +853,15 @@ impl Editor {
             let r = self.cell_rect(x, y, w, h);
             match e {
                 Entity::Carrot { .. } => draw_carrot_on_tile(d, env.textures, r.x, r.y, r.width, a),
+                Entity::Birds { .. } => {
+                    let tex = &env.textures.entities.bird_idle;
+                    let src = Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32);
+                    for k in 0..3 {
+                        let bird = rect(r.x + r.width * (k as f32 * 0.3 - 0.2), r.y, r.width, r.height);
+                        d.draw_texture_pro(tex, src, bird, Vector2::zero(), 0.0, Color::new(255, 255, 255, a));
+                    }
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(80, 140, 220, 255), a));
+                }
                 Entity::Bounceshroom { rotation, .. } => {
                     game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));

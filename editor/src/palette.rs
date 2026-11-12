@@ -336,6 +336,10 @@ impl Editor {
                     draw_door_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255);
                     d.draw_rectangle_lines_ex(ir, 2.0, Color::new(255, 140, 0, 255));
                 }
+                EntityKind::Birds => {
+                    let tex = &env.textures.entities.bird_idle;
+                    d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), ir, Vector2::zero(), 0.0, Color::WHITE);
+                }
                 EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, 0, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Decoration => {
                     if let Some(tex) = env.textures.single_tile_in(&self.decoration_image, tile_season(self.season)) {

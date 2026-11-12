@@ -15,6 +15,7 @@ pub fn pixels_per_world_unit() -> f32 {
 }
 
 pub mod controller;
+pub mod effects;
 pub mod game_screen;
 pub mod player;
 pub mod render;

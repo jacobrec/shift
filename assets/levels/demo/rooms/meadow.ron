@@ -112,7 +112,7 @@ Room(
         Carrot(
             id: "c_far",
             x: 31,
-            y: 15,
+            y: 16,
         ),
         Exit(
             id: "east",
@@ -145,6 +145,11 @@ Room(
             x: 36,
             y: 11,
             rotation: 3,
+        ),
+        Birds(
+            id: "birds_01",
+            x: 12,
+            y: 3,
         ),
     ]),
 )
