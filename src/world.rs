@@ -137,6 +137,8 @@ pub struct WorldState {
     pub checkpoint: Checkpoint,
     pub collected_carrots: BTreeSet<(String, String)>,
     pub deaths: u32,
+    pub play_time: f32,
+    pub run_started: bool,
 
     pub render_cache: Option<RoomRenderCache>,
     pub render_dirty: bool,
@@ -221,6 +223,8 @@ impl WorldState {
             checkpoint: Checkpoint { room: room_id.clone(), x, y, season },
             collected_carrots: BTreeSet::new(),
             deaths: 0,
+            play_time: 0.0,
+            run_started: false,
             render_cache: None,
             render_dirty: true,
             camera_snap: true,
@@ -475,6 +479,10 @@ impl WorldState {
     }
 
     pub fn update(&mut self, dt: f32, controller: &Controller) {
+        self.run_started |= self.room_id != self.level.level.start_room;
+        if self.run_started {
+            self.play_time += dt;
+        }
         self.flash = (self.flash - dt).max(0.0);
         self.bounce_cooldown = (self.bounce_cooldown - dt).max(0.0);
         for effect in &mut self.effects {

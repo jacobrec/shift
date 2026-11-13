@@ -1,7 +1,7 @@
 Level(
     version: 1,
     name: "Demo",
-    start_room: "meadow",
-    start_spawn: "start",
+    start_room: "burrow",
+    start_spawn: "spawn_01",
     start_season: Winter,
 )

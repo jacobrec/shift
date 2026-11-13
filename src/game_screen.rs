@@ -285,6 +285,33 @@ fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext) {
     }
 }
 
+fn draw_hud(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: i32) {
+    const SIZE: i32 = 40;
+    const MARGIN: i32 = 20;
+    const GAP: i32 = 10;
+    let text = |d: &mut RaylibDrawHandle, s: &str, x: i32| {
+        d.draw_text(s, x + 2, MARGIN + 2, SIZE, Color::new(0, 0, 0, 120));
+        d.draw_text(s, x, MARGIN, SIZE, Color::WHITE);
+    };
+    let icon = |d: &mut RaylibDrawHandle, tex: &Texture2D, x: i32| {
+        let src = Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32);
+        let dest = Rectangle::new(x as f32, MARGIN as f32, SIZE as f32, SIZE as f32);
+        d.draw_texture_pro(tex, src, dest, Vector2::zero(), 0.0, Color::WHITE);
+    };
+
+    icon(d, &textures.entities.skull, MARGIN);
+    text(d, &ws.deaths.to_string(), MARGIN + SIZE + GAP);
+
+    let carrots = ws.collected_carrots.len().to_string();
+    let x = sw - MARGIN - d.measure_text(&carrots, SIZE);
+    text(d, &carrots, x);
+    icon(d, &textures.entities.carrot, x - GAP - SIZE);
+
+    let (minutes, seconds) = ((ws.play_time / 60.0) as u32, ws.play_time % 60.0);
+    let clock = format!("{minutes}:{seconds:04.1}");
+    text(d, &clock, (sw - d.measure_text(&clock, SIZE)) / 2);
+}
+
 impl Screen for GameScreen {
     type Context = GameContext;
 
@@ -407,10 +434,14 @@ impl Screen for GameScreen {
 
         self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);
 
+        if ws.run_started {
+            draw_hud(&mut d, &ctx.textures, ws, sw as i32);
+        }
+
         if let Some((name, alpha)) = ws.room_banner() {
             let size = 40;
             let w = d.measure_text(name, size);
-            let (x, y) = (sw as i32 / 2 - w / 2, 36);
+            let (x, y) = (sw as i32 / 2 - w / 2, 80);
             let a = (alpha * 255.0) as u8;
             d.draw_text(name, x + 3, y + 3, size, Color::new(0, 0, 0, a / 2));
             d.draw_text(name, x, y, size, Color::new(255, 255, 255, a));
