@@ -193,6 +193,7 @@ pub enum Trigger {
 pub enum Entity {
     Spawn { id: String, x: i32, y: i32 },
     Carrot { id: String, x: i32, y: i32 },
+    Bowtie { id: String, x: i32, y: i32 },
     Decoration { id: String, image: String, x: i32, y: i32, w: i32, h: i32 },
     Birds { id: String, x: i32, y: i32 },
     Bounceshroom {
@@ -210,6 +211,7 @@ impl Entity {
         match self {
             Entity::Spawn { id, .. }
             | Entity::Carrot { id, .. }
+            | Entity::Bowtie { id, .. }
             | Entity::Decoration { id, .. }
             | Entity::Bounceshroom { id, .. }
             | Entity::Birds { id, .. }
@@ -220,6 +222,7 @@ impl Entity {
         match *self {
             Entity::Spawn { x, y, .. }
             | Entity::Carrot { x, y, .. }
+            | Entity::Bowtie { x, y, .. }
             | Entity::Decoration { x, y, .. }
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
@@ -230,6 +233,7 @@ impl Entity {
         match self {
             Entity::Spawn { x, y, .. }
             | Entity::Carrot { x, y, .. }
+            | Entity::Bowtie { x, y, .. }
             | Entity::Decoration { x, y, .. }
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
@@ -241,7 +245,7 @@ impl Entity {
     }
     pub fn size(&self) -> (i32, i32) {
         match *self {
-            Entity::Spawn { .. } | Entity::Bounceshroom { .. } => (2, 2),
+            Entity::Spawn { .. } | Entity::Bounceshroom { .. } | Entity::Bowtie { .. } => (2, 2),
             Entity::Carrot { .. } | Entity::Birds { .. } => (1, 1),
             Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }

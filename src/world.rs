@@ -139,6 +139,7 @@ pub struct WorldState {
     pub deaths: u32,
     pub play_time: f32,
     pub run_started: bool,
+    pub has_bowtie: bool,
 
     pub render_cache: Option<RoomRenderCache>,
     pub render_dirty: bool,
@@ -225,6 +226,7 @@ impl WorldState {
             deaths: 0,
             play_time: 0.0,
             run_started: false,
+            has_bowtie: false,
             render_cache: None,
             render_dirty: true,
             camera_snap: true,
@@ -517,7 +519,7 @@ impl WorldState {
         }
         let arriving = matches!(self.transition, Transition::Arriving { .. });
 
-        if controller.shift_pressed && !arriving {
+        if controller.shift_pressed && !arriving && self.has_bowtie {
             self.shift_season();
         }
 
@@ -585,6 +587,7 @@ impl WorldState {
         let pr = self.player_rect();
         let room = self.room_id.clone();
         let mut picked = Vec::new();
+        let mut got_bowtie = false;
         for e in self.entities() {
             let r = self.entity_game_rect(e);
             if !rects_overlap(pr, r) {
@@ -595,8 +598,15 @@ impl WorldState {
                     let center = Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
                     picked.push(FollowingCarrot { room: room.clone(), id: id.clone(), pos: center });
                 }
+                Entity::Bowtie { .. } if !self.has_bowtie => {
+                    got_bowtie = true;
+                }
                 _ => {}
             }
+        }
+        if got_bowtie {
+            self.has_bowtie = true;
+            self.sfx.push(crate::audio::Sfx::Pickup);
         }
         self.following_carrots.extend(picked);
         self.touch_bounceshrooms(pr);

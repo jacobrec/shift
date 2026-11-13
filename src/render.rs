@@ -325,6 +325,20 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
+pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
+    let bowtie = &textures.entities.bowtie_of_seasons;
+    let scale = w / 2.0 / TILE_SIZE as f32;
+    let (bw, bh) = (bowtie.width as f32 * scale, bowtie.height as f32 * scale);
+    d.draw_texture_pro(
+        bowtie,
+        Rectangle::new(0.0, 0.0, bowtie.width as f32, bowtie.height as f32),
+        Rectangle::new(x + (w - bw) / 2.0, y + (w - bh) / 2.0, bw, bh),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}
+
 pub const SKY_PARALLAX: f32 = 0.3;
 pub const BACKGROUND_PARALLAX: f32 = 0.95;
 

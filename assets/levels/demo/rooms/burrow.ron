@@ -34,7 +34,6 @@ Room(
         winter: Tiles(
             legend: {
                 'd': Auto("tiles/dirt"),
-                's': Auto("tiles/snow"),
             },
             rows: [
                 "dddddddddddddddddddddddddddddddddddddddddddd",
@@ -54,7 +53,7 @@ Room(
                 "dddddddddddddddddddddddddddddddddddddddddddd",
                 "dddddddddddddddddddddddddddddddddddddddddddd",
                 "dddddddddddddddddddddddddddddddddddddddddddd",
-                "dddddddddddddddddddddddddddddddddddsdddddddd",
+                "dddddddddddddddddddddddddddddddddddddddddddd",
                 "dddddddddddddddddddddddddddddddddddddddddddd",
                 "dddddddddddddddddddddddddddddddddddddddddddd",
             ],
@@ -77,7 +76,7 @@ Room(
                 "dd........................................dd",
                 "dd........................................dd",
                 "dd........................................dd",
-                "ddddddddddddd...ddddddddddddddddd...dddddddd",
+                "ddddddddddddd...dddddddddddddddddddddddddddd",
                 "dd...d......d...d......d........d...d.....dd",
                 "dd...d......d...d......d........d...d.....dd",
                 "dd...d......d...d......d........d...d.....dd",
@@ -105,7 +104,7 @@ Room(
                 "dd....................................ssssdd",
                 "dd...................................sssssdd",
                 "dd..................................ssssssdd",
-                "ddddddddddddd...ddddddddddddddddd...dddddddd",
+                "ddddddddddddd...dddddddddddddddddddddddddddd",
                 "dd...d......d...d......d........d...d.....dd",
                 "dd...d......d...d......d........d...d.....dd",
                 "dd...d......d...d......d........d...d.....dd",
@@ -396,6 +395,11 @@ Room(
             y: 14,
             w: 1,
             h: 1,
+        ),
+        Bowtie(
+            id: "bowtie_01",
+            x: 33,
+            y: 10,
         ),
     ]),
 )
