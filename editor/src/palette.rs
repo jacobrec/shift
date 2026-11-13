@@ -2,7 +2,7 @@ use super::layout::PALETTE;
 use super::ops::{EntityKind, LayerSel};
 use super::ui::{self, rect, text, TEXT, TEXT_DIM};
 use super::*;
-use game::render::{draw_bowtie_px, draw_carrot_px, draw_door_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
+use game::render::{draw_bowtie_px, draw_carrot_px, draw_jumpshroom_px, draw_door_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
 use level_format::{behavior_of, Behavior, Cell, TileGrid, TileLayer};
 
 const SEARCH_ID: u32 = 1001;
@@ -349,6 +349,7 @@ impl Editor {
                 }
                 EntityKind::Carrot => draw_carrot_px(d, env.textures, ir.x + 4.0, ir.y + 4.0, 24.0, 24.0, 255),
                 EntityKind::Bowtie => draw_bowtie_px(d, env.textures, ir.x, ir.y, ir.width, 255),
+                EntityKind::Jumpshroom => draw_jumpshroom_px(d, env.textures, ir.x, ir.y, ir.width, 255),
                 EntityKind::EdgeExit => {
                     d.draw_rectangle_rec(ir, Color::new(0, 200, 220, 90));
                     d.draw_rectangle_lines_ex(ir, 2.0, Color::new(0, 200, 220, 255));

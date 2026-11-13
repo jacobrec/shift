@@ -19,6 +19,7 @@ const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
+const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
 const CARROT_FOLLOW_GAP: f32 = 1.3;
 const CARROT_FOLLOW_RATE: f32 = 12.0;
 const BOUNCE_SPEED: f32 = 30.0;
@@ -140,6 +141,7 @@ pub struct WorldState {
     pub play_time: f32,
     pub run_started: bool,
     pub has_bowtie: bool,
+    jumpshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     pub render_cache: Option<RoomRenderCache>,
     pub render_dirty: bool,
@@ -227,6 +229,7 @@ impl WorldState {
             play_time: 0.0,
             run_started: false,
             has_bowtie: false,
+            jumpshroom_timers: std::collections::BTreeMap::new(),
             render_cache: None,
             render_dirty: true,
             camera_snap: true,
@@ -266,6 +269,10 @@ impl WorldState {
 
     pub fn sprinklesed(&self, room: &str, id: &str) -> bool {
         self.collected_carrots.contains(&(room.to_owned(), id.to_owned()))
+    }
+
+    pub fn jumpshroom_taken(&self, id: &str) -> bool {
+        self.jumpshroom_timers.contains_key(&(self.room_id.clone(), id.to_owned()))
     }
 
     pub fn carrot_taken(&self, room: &str, id: &str) -> bool {
@@ -485,6 +492,10 @@ impl WorldState {
         if self.run_started {
             self.play_time += dt;
         }
+        self.jumpshroom_timers.retain(|_, t| {
+            *t -= dt;
+            *t > 0.0
+        });
         self.flash = (self.flash - dt).max(0.0);
         self.bounce_cooldown = (self.bounce_cooldown - dt).max(0.0);
         for effect in &mut self.effects {
@@ -588,6 +599,7 @@ impl WorldState {
         let room = self.room_id.clone();
         let mut picked = Vec::new();
         let mut got_bowtie = false;
+        let mut shrooms = Vec::new();
         for e in self.entities() {
             let r = self.entity_game_rect(e);
             if !rects_overlap(pr, r) {
@@ -601,8 +613,16 @@ impl WorldState {
                 Entity::Bowtie { .. } if !self.has_bowtie => {
                     got_bowtie = true;
                 }
+                Entity::Jumpshroom { id, .. } if !self.jumpshroom_taken(id) => {
+                    shrooms.push((room.clone(), id.clone()));
+                }
                 _ => {}
             }
+        }
+        if !shrooms.is_empty() {
+            self.player.air_jumps = crate::player::MAX_AIR_JUMPS;
+            self.sfx.push(crate::audio::Sfx::Pickup);
+            self.jumpshroom_timers.extend(shrooms.into_iter().map(|k| (k, JUMPSHROOM_REGROW_TIME)));
         }
         if got_bowtie {
             self.has_bowtie = true;

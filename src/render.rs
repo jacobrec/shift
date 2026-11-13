@@ -325,18 +325,25 @@ pub fn draw_carrot_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     );
 }
 
-pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
-    let bowtie = &textures.entities.bowtie_of_seasons;
-    let scale = w / 2.0 / TILE_SIZE as f32;
-    let (bw, bh) = (bowtie.width as f32 * scale, bowtie.height as f32 * scale);
+fn draw_sprite_px(d: &mut impl RaylibDraw, tex: &Texture2D, x: f32, y: f32, w: f32, tiles: f32, alpha: u8) {
+    let scale = w / tiles / TILE_SIZE as f32;
+    let (sw, sh) = (tex.width as f32 * scale, tex.height as f32 * scale);
     d.draw_texture_pro(
-        bowtie,
-        Rectangle::new(0.0, 0.0, bowtie.width as f32, bowtie.height as f32),
-        Rectangle::new(x + (w - bw) / 2.0, y + (w - bh) / 2.0, bw, bh),
+        tex,
+        Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
+        Rectangle::new(x + (w - sw) / 2.0, y + (w - sh) / 2.0, sw, sh),
         Vector2::zero(),
         0.0,
         with_alpha(Color::WHITE, alpha),
     );
+}
+
+pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
+    draw_sprite_px(d, &textures.entities.bowtie_of_seasons, x, y, w, 2.0, alpha);
+}
+
+pub fn draw_jumpshroom_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
+    draw_sprite_px(d, &textures.entities.jumpshroom, x, y, w, 1.0, alpha);
 }
 
 pub const SKY_PARALLAX: f32 = 0.3;

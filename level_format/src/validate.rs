@@ -202,7 +202,7 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         ));
                     }
                 }
-                Entity::Decoration { .. } | Entity::Bowtie { .. } => {}
+                Entity::Decoration { .. } | Entity::Bowtie { .. } | Entity::Jumpshroom { .. } => {}
                 Entity::Birds { id, .. } => {
                     if !is_solid(room, season, overrides, x, y - 1) {
                         out.push(issue(

@@ -4,7 +4,7 @@ use super::ui::{self, contains, rect, text, AMBER, WINTER_BLUE};
 use super::*;
 use game::pixels_per_world_unit;
 use super::tile_ops::{self, TileBox};
-use game::render::{draw_bowtie_px, draw_carrot_on_tile, draw_checkpoint_px, draw_door_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
+use game::render::{draw_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_door_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
 use level_format::{arrival_rect, Cell, Entity, Room, TileLayer, Trigger};
 
 pub const ZOOMS: [f32; 6] = [8.0, 16.0, 24.0, 32.0, 48.0, 64.0];
@@ -886,6 +886,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => draw_carrot_on_tile(d, env.textures, r.x, r.y, r.width, a),
                 Entity::Bowtie { .. } => draw_bowtie_px(d, env.textures, r.x, r.y, r.width, a),
+                Entity::Jumpshroom { .. } => draw_jumpshroom_px(d, env.textures, r.x, r.y, r.width, a),
                 Entity::Birds { .. } => {
                     let tex = &env.textures.entities.bird_idle;
                     let src = Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32);

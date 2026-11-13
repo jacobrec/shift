@@ -152,5 +152,10 @@ Room(
             x: 8,
             y: 3,
         ),
+        Jumpshroom(
+            id: "jumpshroom_01",
+            x: 22,
+            y: 9,
+        ),
     ]),
 )
