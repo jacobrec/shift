@@ -52,6 +52,7 @@ pub struct Player {
 
     pub air_jumps: i32,
     pub air_jumped: bool,
+    pub jumped: bool,
     pub on_ice: bool,
     pub has_move_input: bool,
 
@@ -83,6 +84,7 @@ impl Player {
 
             air_jumps: 0,
             air_jumped: false,
+            jumped: false,
             on_ice: false,
             has_move_input: false,
 
@@ -108,6 +110,7 @@ impl Player {
 
         self.time += dt;
         self.air_jumped = false;
+        self.jumped = false;
 
         self.height = BASE_HEIGHT;
         self.width = BASE_WIDTH;
@@ -142,7 +145,7 @@ impl Player {
                 self.try_jumped_at = 0.0;
                 self.wall_jumped_at = self.time;
                 self.is_jumping = true;
-
+                self.jumped = true;
             } else if !self.within_grace(self.try_jumped_at, JUMP_BUFFER_TIME) {
                 self.try_jumped_at = self.time;
             }
@@ -334,7 +337,7 @@ impl Player {
         self.gravity_reduction = JUMP_GRAVITY_REDUCTION;
         self.try_jumped_at = 0.0;
         self.is_jumping = true;
-
+        self.jumped = true;
     }
 
     pub fn air_time(&self) -> f32 {

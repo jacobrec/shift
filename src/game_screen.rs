@@ -287,6 +287,7 @@ impl Screen for GameScreen {
             ctx.world_state.update(dt, &ctx.controller);
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
+        ctx.world_state.sfx.drain(..).for_each(|s| ctx.sfx.play(s));
         self.ambient.update(dt, ctx.world_state.season);
 
         let (px, py) = player_center_px(ctx);

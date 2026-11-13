@@ -14,6 +14,7 @@ pub fn pixels_per_world_unit() -> f32 {
     })
 }
 
+pub mod audio;
 pub mod controller;
 pub mod effects;
 pub mod game_screen;
@@ -72,6 +73,7 @@ use std::cell::RefCell;
 
 pub struct GameContext {
     pub textures: TextureManager,
+    pub sfx: audio::SfxBank,
     pub render_state: GameRenderState,
     pub controller: Controller,
     pub world_state: WorldState,
@@ -124,6 +126,7 @@ impl GameContext {
 
         GameContext {
             textures,
+            sfx: audio::SfxBank::load(),
             render_state: GameRenderState {
                 player_shader: RefCell::new(player_shader),
                 background_shader: RefCell::new(background_shader),

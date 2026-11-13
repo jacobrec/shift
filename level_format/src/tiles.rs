@@ -16,6 +16,8 @@ pub struct TilesetOverride {
     pub behavior: Behavior,
     #[serde(default)]
     pub slippery: bool,
+    #[serde(default)]
+    pub soft: bool,
 }
 
 pub type Overrides = BTreeMap<String, TilesetOverride>;
@@ -27,6 +29,10 @@ pub fn load_overrides(path: &Path) -> Result<Overrides, String> {
 
 pub fn is_slippery(overrides: &Overrides, tileset_id: &str) -> bool {
     overrides.get(tileset_id).is_some_and(|o| o.slippery)
+}
+
+pub fn is_soft(overrides: &Overrides, tileset_id: &str) -> bool {
+    overrides.get(tileset_id).is_some_and(|o| o.soft)
 }
 
 pub fn behavior_of(overrides: &Overrides, tileset_id: &str) -> Behavior {

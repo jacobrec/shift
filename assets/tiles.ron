@@ -1,4 +1,6 @@
 {
     "tiles/spikes": (behavior: Spike),
     "tiles/ice": (slippery: true),
+    "tiles/snow": (soft: true),
+    "tiles/leaf": (soft: true),
 }

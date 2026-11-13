@@ -1,4 +1,4 @@
-use level_format::{behavior_of, is_slippery, Behavior, Overrides, Room, Season, TileLayer};
+use level_format::{behavior_of, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tile {
@@ -12,6 +12,7 @@ pub struct Terrain {
     height: i32,
     tiles: Vec<Tile>,
     slippery: Vec<bool>,
+    soft: Vec<bool>,
 }
 
 impl Terrain {
@@ -21,6 +22,7 @@ impl Terrain {
             height,
             tiles: vec![Tile::Air; (width.max(0) * height.max(0)) as usize],
             slippery: vec![false; (width.max(0) * height.max(0)) as usize],
+            soft: vec![false; (width.max(0) * height.max(0)) as usize],
         }
     }
 
@@ -38,6 +40,7 @@ impl Terrain {
                 let gy = room.height - 1 - ry;
                 terrain.tiles[(gy * room.width + rx) as usize] = tile;
                 terrain.slippery[(gy * room.width + rx) as usize] = is_slippery(overrides, cell.tileset());
+                terrain.soft[(gy * room.width + rx) as usize] = is_soft(overrides, cell.tileset());
             }
         }
         terrain
@@ -59,6 +62,16 @@ impl Terrain {
             return Tile::Solid;
         }
         self.tiles[(y * self.width + x) as usize]
+    }
+
+    pub fn firm_below(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
+        let inset = 0.125;
+        let cy = (y + h + 0.1).floor() as i32;
+        let (x0, x1) = ((x + inset).floor() as i32, (x + w - inset).floor() as i32);
+        (x0..=x1).any(|cx| {
+            self.solid_terrain_at(cx, cy)
+                && !(cx >= 0 && cx < self.width && cy >= 0 && cy < self.height && self.soft[(cy * self.width + cx) as usize])
+        })
     }
 
     pub fn slippery_below(&self, x: f32, y: f32, w: f32, h: f32) -> bool {

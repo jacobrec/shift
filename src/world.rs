@@ -145,6 +145,7 @@ pub struct WorldState {
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
     pub following_carrots: Vec<FollowingCarrot>,
     pub effects: Vec<Box<dyn crate::effects::Effect>>,
+    pub sfx: Vec<crate::audio::Sfx>,
     pub flocks: Vec<crate::effects::BirdFlock>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
@@ -227,6 +228,7 @@ impl WorldState {
             ground_offsets: std::collections::BTreeMap::new(),
             following_carrots: Vec::new(),
             effects: Vec::new(),
+            sfx: Vec::new(),
             flocks: Vec::new(),
             bounce_cooldown: 0.0,
             bounce_anim: None,
@@ -282,8 +284,10 @@ impl WorldState {
         if self.following_carrots.is_empty() {
             return;
         }
-        if self.player.on_ground {
+        let p = &self.player;
+        if p.on_ground && self.terrain.firm_below(p.position.x, p.position.y, p.width, p.height) {
             let collected: Vec<FollowingCarrot> = self.following_carrots.drain(..).collect();
+            self.sfx.push(crate::audio::Sfx::Pickup);
             for c in collected {
                 self.spawn_effect(crate::effects::Sprinkles::new(c.pos, &crate::effects::CARROT_PALETTE));
                 self.collected_carrots.insert((c.room, c.id));
@@ -441,6 +445,7 @@ impl WorldState {
 
     pub fn die(&mut self) {
         self.deaths += 1;
+        self.sfx.push(crate::audio::Sfx::Hurt);
         self.following_carrots.clear();
         let mut cp = self.checkpoint.clone();
         if !self.level.rooms.contains_key(&cp.room) {
@@ -519,6 +524,10 @@ impl WorldState {
             self.player.update(dt, &self.terrain, &auto);
         } else {
             self.player.update(dt, &self.terrain, controller);
+        }
+
+        if self.player.jumped {
+            self.sfx.push(crate::audio::Sfx::Jump);
         }
 
         if self.player.air_jumped {
@@ -622,6 +631,7 @@ impl WorldState {
         let dir = if away.length() > 0.001 { away.normalized() } else { Vector2::new(0.0, -1.0) };
         self.player.launch(dir * BOUNCE_SPEED);
         self.bounce_cooldown = BOUNCE_COOLDOWN;
+        self.sfx.push(crate::audio::Sfx::Jump);
         self.bounce_anim = Some((id, 0.0));
         self.spawn_effect(crate::effects::DustPuff::new(center + Vector2::new(0.0, BOUNCE_PUFF_DROP), raylib::prelude::Color::new(170, 165, 110, 230), BOUNCE_PUFF_SCALE, BOUNCE_PUFF_LIFETIME, BOUNCE_PUFF_PARTICLES));
     }
