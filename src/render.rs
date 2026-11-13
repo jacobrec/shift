@@ -157,7 +157,7 @@ fn connects(grid: &TileGrid, overrides: &Overrides, own_id: &str, own: Behavior,
     }
 }
 
-pub const TILE_FRAME_TIME: f32 = 0.2;
+pub const TILE_FRAME_TIME: f32 = 0.1;
 
 pub fn anim_frame() -> usize {
     let t = unsafe { raylib::ffi::GetTime() } as f32;
