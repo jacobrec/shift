@@ -410,6 +410,10 @@ pub fn draw_decoration_px(
     );
 }
 
+pub fn draw_iceshroom_px(d: &mut impl RaylibDraw, textures: &TextureManager, rotation: u8, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    draw_shroom_px(d, &textures.entities.iceshroom, rotation, x, y, w, h, alpha);
+}
+
 pub fn draw_bounceshroom_px(
     d: &mut impl RaylibDraw,
     textures: &TextureManager,
@@ -423,6 +427,10 @@ pub fn draw_bounceshroom_px(
 ) {
     let frames = &textures.entities.bounceshroom_red;
     let Some(tex) = frames.get(frame).or_else(|| frames.first()) else { return };
+    draw_shroom_px(d, tex, rotation, x, y, w, h, alpha);
+}
+
+fn draw_shroom_px(d: &mut impl RaylibDraw, tex: &Texture2D, rotation: u8, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
     let scale = w / tex.width as f32;
     let (dw, dh) = (w, tex.height as f32 * scale);
     let (cx, cy) = (x + w / 2.0, y + h / 2.0);

@@ -107,7 +107,7 @@ Room(
         Carrot(
             id: "c_far",
             x: 31,
-            y: 15,
+            y: 18,
         ),
         Exit(
             id: "east",
@@ -154,8 +154,13 @@ Room(
         ),
         Jumpshroom(
             id: "jumpshroom_01",
-            x: 22,
-            y: 9,
+            x: 23,
+            y: 16,
+        ),
+        Carrot(
+            id: "carrot_01",
+            x: 19,
+            y: 18,
         ),
     ]),
 )

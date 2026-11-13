@@ -1,8 +1,8 @@
 use crate::player::Player;
 use crate::effects::{Layer, View};
-use crate::render::{draw_bounceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{draw_bounceshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, TileLayer, Trigger};
+use level_format::{Entity, Season, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -257,6 +257,9 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
+            }
+            Entity::Bounceshroom { rotation, .. } if ws.season == Season::Winter => {
+                draw_iceshroom_px(d, &ctx.textures, *rotation, px, py, pw, ph, 255);
             }
             Entity::Bounceshroom { id, rotation, .. } => {
                 draw_bounceshroom_px(d, &ctx.textures, ws.bounceshroom_frame(id), *rotation, px, py, pw, ph, 255);

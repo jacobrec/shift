@@ -231,7 +231,7 @@ impl Player {
         while dx != target_x {
             ox = dx;
             dx = Self::move_toward(dx, target_x, step_size);
-            if let Some((tx, _)) = terrain.collides_with_solid_terrain(
+            if let Some((tx, _, tw, _)) = terrain.collides_with_solid_terrain(
                 dx,
                 self.position.y + buffer,
                 self.width,
@@ -240,9 +240,9 @@ impl Player {
                 if target_x > self.position.x {
                     dx = tx - self.width;
                 } else {
-                    dx = tx + 1.0;
+                    dx = tx + tw;
                 }
-                if let Some((_, _)) = terrain.collides_with_solid_terrain(
+                if let Some(_) = terrain.collides_with_solid_terrain(
                     dx + little_buffer,
                     self.position.y + buffer,
                     self.width - little_buffer * 2.0,
@@ -262,7 +262,7 @@ impl Player {
         while dy != target_y {
             oy = dy;
             dy = Self::move_toward(dy, target_y, step_size);
-            if let Some((_, ty)) = terrain.collides_with_solid_terrain(
+            if let Some((_, ty, _, th)) = terrain.collides_with_solid_terrain(
                 self.position.x + buffer,
                 dy,
                 self.width - double_buffer,
@@ -272,9 +272,9 @@ impl Player {
                     self.on_ground = true;
                     dy = ty - self.height;
                 } else {
-                    dy = ty + 1.0;
+                    dy = ty + th;
                 }
-                if let Some((_, _)) = terrain.collides_with_solid_terrain(
+                if let Some(_) = terrain.collides_with_solid_terrain(
                     dx + buffer,
                     dy + little_buffer,
                     self.width - double_buffer,
