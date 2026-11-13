@@ -130,7 +130,7 @@ fn render_player(
     let rh = 4.0;
     let fudge_x = 0.0;
     let fudge_y = 0.0;
-    let fudge_x_off = 1.0;
+    let fudge_x_off = 2.0 + 0.125 * player.facing_dir as f32 - player.width / 2.0;
     let fudge_y_off = 1.0;
     let tw = rw * pixels_per_world_unit() * (1.0 + fudge_x);
     let th = rh * pixels_per_world_unit() * (1.0 + fudge_y);

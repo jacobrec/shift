@@ -27,7 +27,7 @@ pub const ICE_ACCEL_FACTOR: f32 = 0.2;
 pub const ICE_FRICTION_FACTOR: f32 = 0.03;
 
 pub const BASE_HEIGHT: f32 = 2.0;
-pub const BASE_WIDTH: f32 = 2.0;
+pub const BASE_WIDTH: f32 = 1.75;
 
 pub const MAX_AIR_JUMPS: i32 = 1;
 
