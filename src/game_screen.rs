@@ -88,6 +88,8 @@ fn render_player(
     const JUMPING_LOOP_START: usize = 2;
     const SLIDING_FRAME_LENGTH: f32 = 0.2;
     const IDLE_FRAME_LENGTH: f32 = 0.25;
+    const SCRATCH_FRAME_LENGTH: f32 = 0.1;
+    const SCRATCH_DELAY: f32 = 10.0;
 
     fn intro_loop_frame(frames: usize, loop_start: usize, time: f32, frame_length: f32) -> usize {
         let i = (time / frame_length) as usize;
@@ -108,7 +110,13 @@ fn render_player(
         if player.velocity.x != 0.0 && !sliding_on_ice {
             animate!(pt.walk, WALK_FRAME_LENGTH)
         } else {
-            animate!(pt.idle, IDLE_FRAME_LENGTH)
+            let scratch_len = pt.scratch.len() as f32 * SCRATCH_FRAME_LENGTH;
+            let scratch_t = player.idle_time % (SCRATCH_DELAY + scratch_len) - SCRATCH_DELAY;
+            if scratch_t >= 0.0 {
+                &pt.scratch[((scratch_t / SCRATCH_FRAME_LENGTH) as usize).min(pt.scratch.len() - 1)]
+            } else {
+                animate!(pt.idle, IDLE_FRAME_LENGTH)
+            }
         }
     } else {
         if player.velocity.y > 0.0 {

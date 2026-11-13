@@ -55,6 +55,7 @@ pub struct Player {
     pub jumped: bool,
     pub on_ice: bool,
     pub has_move_input: bool,
+    pub idle_time: f32,
 
     pub gravity_reduction: f32,
 
@@ -87,6 +88,7 @@ impl Player {
             jumped: false,
             on_ice: false,
             has_move_input: false,
+            idle_time: 0.0,
 
             gravity_reduction: 1.0,
             landing_speed: Vector2::zero(),
@@ -194,6 +196,8 @@ impl Player {
             && terrain.slippery_below(self.position.x, self.position.y, self.width, self.height);
         self.on_ice = on_ice;
         self.has_move_input = input_dir.x != 0.0;
+        let idle = self.on_ground && !self.has_move_input && self.velocity.x == 0.0;
+        self.idle_time = if idle { self.idle_time + dt } else { 0.0 };
 
         if !self.within_grace(self.wall_jumped_at, WALLJUMP_LOCK_TIME) {
             if input_dir.x != 0.0 {
