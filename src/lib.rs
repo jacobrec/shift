@@ -134,9 +134,6 @@ impl GameContext {
             },
             controller: Controller::new(),
             world_state,
-            #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-            debug_enabled: true,
-            #[cfg(not(all(debug_assertions, not(target_arch = "wasm32"))))]
             debug_enabled: false,
             updating: true,
         }
