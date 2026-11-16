@@ -144,12 +144,11 @@ impl BirdFlock {
     }
 
     pub fn draw(&self, d: &mut impl RaylibDraw, textures: &TextureManager, pixels_per_world_unit: f32) {
-        let frames = &textures.entities.bird;
+        let frames = &textures.entities.bird_fly;
         for b in &self.birds {
             let tex = match b.state {
                 State::Gone => continue,
-                State::Idle { .. } | State::Startled { .. } => &textures.entities.bird_idle,
-                State::Hop { .. } => frames.first().unwrap_or(&textures.entities.bird_idle),
+                State::Idle { .. } | State::Startled { .. } | State::Hop { .. } => &textures.entities.bird_idle,
                 State::Fly { .. } => {
                     let i = (b.flap / FLAP_TIME) as usize % frames.len().max(1);
                     frames.get(i).unwrap_or(&textures.entities.bird_idle)

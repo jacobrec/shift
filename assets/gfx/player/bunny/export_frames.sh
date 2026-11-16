@@ -18,6 +18,10 @@ find_aseprite() {
     fi
 }
 
+outputs() {
+    find "$OUT_DIR" -maxdepth 1 \( -name "$1.png" -o -name "$1_f[0-9]*.png" \) "${@:2}"
+}
+
 ASE="$(find_aseprite)"
 mkdir -p "$OUT_DIR"
 
@@ -30,8 +34,13 @@ fi
 
 for file in "${files[@]}"; do
     name="$(basename "$file" .aseprite)"
-    rm -f "$OUT_DIR/${name}"_f[0-9]*.png
+    if [[ -n "$(outputs "$name")" && -z "$(outputs "$name" ! -newer "$file")" ]]; then
+        echo "$name: up to date"
+        continue
+    fi
+    outputs "$name" -delete
     "$ASE" -b "$file" --save-as "$OUT_DIR/${name}_f{frame}.png" >/dev/null
-    count=$(ls "$OUT_DIR/${name}"_f[0-9]*.png 2>/dev/null | wc -l | tr -d ' ')
+    count=$(outputs "$name" | wc -l | tr -d ' ')
+    [[ $count -eq 1 ]] && mv "$OUT_DIR/${name}_f0.png" "$OUT_DIR/$name.png"
     echo "$name: exported $count frame(s)"
 done

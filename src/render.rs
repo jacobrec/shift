@@ -411,7 +411,19 @@ pub fn draw_decoration_px(
 }
 
 pub fn draw_iceshroom_px(d: &mut impl RaylibDraw, textures: &TextureManager, rotation: u8, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
-    draw_shroom_px(d, &textures.entities.iceshroom, rotation, x, y, w, h, alpha);
+    let e = &textures.entities;
+    let i = rotation as usize % 4;
+    let tex = [&e.iceshroom_floor, &e.iceshroom_wall_left, &e.iceshroom_ceiling, &e.iceshroom_wall_right][i];
+    let dh = tex.height as f32 * w / tex.width as f32;
+    let dy = [h - dh, (h - dh) / 2.0, 0.0, (h - dh) / 2.0][i];
+    d.draw_texture_pro(
+        tex,
+        Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
+        Rectangle::new(x, y + dy, w, dh),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
 }
 
 pub fn draw_bounceshroom_px(
@@ -425,7 +437,7 @@ pub fn draw_bounceshroom_px(
     h: f32,
     alpha: u8,
 ) {
-    let frames = &textures.entities.bounceshroom_red;
+    let frames = &textures.entities.bounceshroom;
     let Some(tex) = frames.get(frame).or_else(|| frames.first()) else { return };
     draw_shroom_px(d, tex, rotation, x, y, w, h, alpha);
 }
@@ -466,7 +478,7 @@ pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f3
 }
 
 pub fn draw_door_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
-    let door = &textures.entities.door;
+    let Some(door) = textures.entities.door.last() else { return };
     d.draw_texture_pro(
         door,
         Rectangle::new(0.0, 0.0, door.width as f32, door.height as f32),
