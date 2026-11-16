@@ -26,6 +26,8 @@ const BOUNCE_SPEED: f32 = 30.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
 const BOUNCE_ANIM_TIME: f32 = 0.3;
 const BOUNCE_FRAMES: usize = 4;
+const HIDE_ANIM_TIME: f32 = 0.4;
+const HIDE_TIME: f32 = 3.0;
 const BOUNCE_PUFF_SCALE: f32 = 1.8;
 const BOUNCE_PUFF_PARTICLES: usize = 40;
 const BOUNCE_PUFF_DROP: f32 = 0.3;
@@ -154,6 +156,7 @@ pub struct WorldState {
     pub flocks: Vec<crate::effects::BirdFlock>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
+    hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     transition: Transition,
     flash: f32,
@@ -241,6 +244,7 @@ impl WorldState {
             flocks: Vec::new(),
             bounce_cooldown: 0.0,
             bounce_anim: None,
+            hideshroom_timers: std::collections::BTreeMap::new(),
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -480,6 +484,7 @@ impl WorldState {
         }
         self.season = cp.season;
         self.enter_room(&cp.room, cp.x, cp.y);
+        self.hideshroom_timers.clear();
         self.flash = DEATH_FLASH_TIME;
     }
 
@@ -495,6 +500,10 @@ impl WorldState {
         self.jumpshroom_timers.retain(|_, t| {
             *t -= dt;
             *t > 0.0
+        });
+        self.hideshroom_timers.retain(|_, t| {
+            *t += dt;
+            *t < 2.0 * HIDE_ANIM_TIME + HIDE_TIME
         });
         self.flash = (self.flash - dt).max(0.0);
         self.bounce_cooldown = (self.bounce_cooldown - dt).max(0.0);
@@ -639,23 +648,41 @@ impl WorldState {
         }
     }
 
+    fn hideshroom_key(&self, id: &str) -> (String, String) {
+        (self.room_id.clone(), id.to_owned())
+    }
+
+    pub fn hideshroom_progress(&self, id: &str) -> f32 {
+        let Some(t) = self.hideshroom_timers.get(&self.hideshroom_key(id)) else { return 0.0 };
+        let fold = if *t < HIDE_ANIM_TIME + HIDE_TIME { *t } else { 2.0 * HIDE_ANIM_TIME + HIDE_TIME - t };
+        (fold / HIDE_ANIM_TIME).min(1.0)
+    }
+
     fn touch_bounceshrooms(&mut self, pr: (f32, f32, f32, f32)) {
-        if self.bounce_cooldown > 0.0 || self.season == Season::Winter {
+        if self.bounce_cooldown > 0.0 {
             return;
         }
         let hit = self.entities().iter().find_map(|e| {
-            let Entity::Bounceshroom { id, x, y, rotation } = e else { return None };
+            let (id, x, y, rotation) = match e {
+                Entity::Bounceshroom { id, x, y, rotation } if self.season != Season::Winter => (id, x, y, rotation),
+                Entity::Hideshroom { id, x, y, rotation } if !self.hideshroom_timers.contains_key(&self.hideshroom_key(id)) => (id, x, y, rotation),
+                _ => return None,
+            };
             let r = crate::terrain::shroom_rect(*x, *y, *rotation, self.room()?.height, crate::terrain::BOUNCE_TOP_GAP);
-            rects_overlap(pr, r).then(|| (id.clone(), Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0)))
+            rects_overlap(pr, r).then(|| (id.clone(), Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0), matches!(e, Entity::Hideshroom { .. })))
         });
-        let Some((id, center)) = hit else { return };
+        let Some((id, center, hides)) = hit else { return };
         let player_center = Vector2::new(pr.0 + pr.2 / 2.0, pr.1 + pr.3 / 2.0);
         let away = player_center - center;
         let dir = if away.length() > 0.001 { away.normalized() } else { Vector2::new(0.0, -1.0) };
         self.player.launch(dir * BOUNCE_SPEED);
         self.bounce_cooldown = BOUNCE_COOLDOWN;
         self.sfx.push(crate::audio::Sfx::Jump);
-        self.bounce_anim = Some((id, 0.0));
+        if hides {
+            self.hideshroom_timers.insert(self.hideshroom_key(&id), 0.0);
+        } else {
+            self.bounce_anim = Some((id, 0.0));
+        }
         self.spawn_effect(crate::effects::DustPuff::new(center + Vector2::new(0.0, BOUNCE_PUFF_DROP), raylib::prelude::Color::new(170, 165, 110, 230), BOUNCE_PUFF_SCALE, BOUNCE_PUFF_LIFETIME, BOUNCE_PUFF_PARTICLES));
     }
 

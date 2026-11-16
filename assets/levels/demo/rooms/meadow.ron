@@ -130,12 +130,6 @@ Room(
             to_exit: "exit_01",
         ),
         Bounceshroom(
-            id: "bounceshroom_01",
-            x: 31,
-            y: 3,
-            rotation: 0,
-        ),
-        Bounceshroom(
             id: "bounceshroom_02",
             x: 36,
             y: 11,
@@ -161,6 +155,18 @@ Room(
             id: "carrot_01",
             x: 19,
             y: 18,
+        ),
+        Hideshroom(
+            id: "hideshroom_01",
+            x: 31,
+            y: 3,
+            rotation: 0,
+        ),
+        Hideshroom(
+            id: "hideshroom_02",
+            x: 1,
+            y: 12,
+            rotation: 1,
         ),
     ]),
 )

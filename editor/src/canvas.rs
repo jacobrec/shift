@@ -130,7 +130,7 @@ impl Editor {
     }
 
     fn placing_rotatable_entity(&self) -> bool {
-        self.active == LayerSel::Entities && self.tool == Tool::Brush && self.entity_kind == EntityKind::Bounceshroom
+        self.active == LayerSel::Entities && self.tool == Tool::Brush && self.entity_kind.is_shroom()
     }
 
     pub fn rotation_available(&self) -> bool {
@@ -671,13 +671,13 @@ impl Editor {
         }
         let (w, h) = match kind {
             EntityKind::Decoration => self.decoration_cells(env),
-            EntityKind::Bounceshroom => (2, 2),
+            EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
             _ => (w, h),
         };
         let image = self.decoration_image.clone();
         let mut new_id = String::new();
         if let Some(room) = env.ws.level.rooms.get_mut(&room_id) {
-            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind == EntityKind::Bounceshroom;
+            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind.is_shroom();
             let (cx, cy) = ops::clamp_pos(room, x, y, if sized { w } else { 1 }, if sized { h } else { 1 });
             let e = ops::new_entity(room, kind, &image, self.entity_rotation, cx, cy, w, h);
             new_id = e.id().to_owned();
@@ -898,6 +898,10 @@ impl Editor {
                 }
                 Entity::Bounceshroom { rotation, .. } => {
                     game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
+                }
+                Entity::Hideshroom { rotation, .. } => {
+                    game::render::draw_hideshroom_px(d, env.textures, 0.0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
                 }
                 Entity::Decoration { image, .. } => {
@@ -1145,7 +1149,7 @@ impl Editor {
                 if self.tool == Tool::Brush {
                     let kind = self.entity_kind;
                     let (w, h) = match kind {
-                        EntityKind::Spawn | EntityKind::Bounceshroom => (2, 2),
+                        EntityKind::Spawn | EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
                         EntityKind::Decoration => self.decoration_cells(env),
                         _ => (1, 1),
                     };
@@ -1159,8 +1163,10 @@ impl Editor {
                     let col = if kind == EntityKind::DoorExit { ORANGE } else if kind.is_exit() { CYAN } else { Color::WHITE };
                     d.draw_rectangle_rec(r, fade(col, 60));
                     d.draw_rectangle_lines_ex(r, 2.0, col);
-                    if kind == EntityKind::Bounceshroom {
-                        game::render::draw_bounceshroom_px(d, env.textures, 0, self.entity_rotation, r.x, r.y, r.width, r.height, 170);
+                    match kind {
+                        EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
+                        EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
+                        _ => {}
                     }
                 } else {
                     let r = self.cell_rect(cx, cy, 1, 1);

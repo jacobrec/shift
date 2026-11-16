@@ -213,12 +213,12 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         ));
                     }
                 }
-                Entity::Bounceshroom { id, .. } => {
+                Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } => {
                     if rect_solid(room, season, overrides, e.rect()).is_some() {
                         out.push(issue(
                             Severity::Warning,
                             rid,
-                            format!("bounceshroom \"{id}\" overlaps solid midground{st}"),
+                            format!("shroom \"{id}\" overlaps solid midground{st}"),
                             Some((x, y)),
                         ));
                     }
