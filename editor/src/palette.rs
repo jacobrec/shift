@@ -363,6 +363,7 @@ impl Editor {
                     d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), ir, Vector2::zero(), 0.0, Color::WHITE);
                 }
                 EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, 0, ir.x, ir.y, ir.width, ir.height, 255),
+                EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, 0, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Decoration => {
                     if let Some(tex) = env.textures.single_tile_in(&self.decoration_image, tile_season(self.season)) {
                         let s = (ir.width / tex.width as f32).min(ir.height / tex.height as f32);
@@ -381,7 +382,7 @@ impl Editor {
         }
         text(d, "Click a type, then click in the room", x, y + 8.0, TEXT_DIM);
         text(d, "to place it. Drag to size an exit.", x, y + 24.0, TEXT_DIM);
-        if self.entity_kind == EntityKind::Bounceshroom {
+        if self.entity_kind.is_shroom() {
             text(d, &format!("Wheel / Q: rotate ({} deg)", self.entity_rotation as i32 * 90), x, y + 40.0, TEXT_DIM);
         }
     }

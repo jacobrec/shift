@@ -437,7 +437,26 @@ pub fn draw_bounceshroom_px(
     h: f32,
     alpha: u8,
 ) {
-    let frames = &textures.entities.bounceshroom;
+    draw_shroom_frame_px(d, &textures.entities.bounceshroom, frame, rotation, x, y, w, h, alpha);
+}
+
+pub fn draw_hideshroom_px(
+    d: &mut impl RaylibDraw,
+    textures: &TextureManager,
+    progress: f32,
+    rotation: u8,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    alpha: u8,
+) {
+    let frames = &textures.entities.hideshroom;
+    let frame = (progress * (frames.len() - 1) as f32).round() as usize;
+    draw_shroom_frame_px(d, frames, frame, rotation, x, y, w, h, alpha);
+}
+
+fn draw_shroom_frame_px(d: &mut impl RaylibDraw, frames: &[Texture2D], frame: usize, rotation: u8, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
     let Some(tex) = frames.get(frame).or_else(|| frames.first()) else { return };
     draw_shroom_px(d, tex, rotation, x, y, w, h, alpha);
 }
