@@ -1,6 +1,9 @@
 use crate::player::Player;
 use crate::effects::{Layer, View};
-use crate::render::{draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::physics::PIXELS_PER_TILE;
+use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
+use level_format::CLOUD_TILES;
+use crate::render::{draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{Entity, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -71,6 +74,7 @@ fn smooth_camera_to_target(
 fn render_player(
     d: &mut RaylibDrawHandle,
     player: &Player,
+    position: Vector2,
     textures: &crate::TextureManager,
     shader: &mut Shader,
     shader_locs: &ShaderLocs,
@@ -130,7 +134,7 @@ fn render_player(
     let rh = 4.0;
     let fudge_x = 0.0;
     let fudge_y = 0.0;
-    let fudge_x_off = 2.0 + 0.125 * player.facing_dir as f32 - player.width / 2.0;
+    let fudge_x_off = 2.0 + 0.125 * player.facing_dir as f32 - player.size().x / 2.0;
     let fudge_y_off = 1.0;
     let tw = rw * pixels_per_world_unit() * (1.0 + fudge_x);
     let th = rh * pixels_per_world_unit() * (1.0 + fudge_y);
@@ -168,9 +172,9 @@ fn render_player(
                 texture.height as f32,
             ),
             Rectangle::new(
-                player.position.x * pixels_per_world_unit() - pixels_per_world_unit() * fudge_x_off
+                position.x * pixels_per_world_unit() - pixels_per_world_unit() * fudge_x_off
                     + tw / 2.0,
-                player.position.y * pixels_per_world_unit() - pixels_per_world_unit() * fudge_y_off
+                position.y * pixels_per_world_unit() - pixels_per_world_unit() * fudge_y_off
                     + th / 2.0,
                 tw,
                 th,
@@ -183,10 +187,10 @@ fn render_player(
 
     if debug_render {
         d.draw_rectangle_lines(
-            (player.position.x * pixels_per_world_unit()) as i32,
-            (player.position.y * pixels_per_world_unit()) as i32,
-            (player.width * pixels_per_world_unit()) as i32,
-            (player.height * pixels_per_world_unit()) as i32,
+            (position.x * pixels_per_world_unit()) as i32,
+            (position.y * pixels_per_world_unit()) as i32,
+            (player.size().x * pixels_per_world_unit()) as i32,
+            (player.size().y * pixels_per_world_unit()) as i32,
             Color::RED,
         );
     }
@@ -201,8 +205,9 @@ pub struct GameScreen {
 }
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
-    let p = &ctx.world_state.player;
-    (p.position.x * pixels_per_world_unit(), p.position.y * pixels_per_world_unit())
+    let ws = &ctx.world_state;
+    let position = ws.player.render_position(ws.alpha());
+    (position.x * pixels_per_world_unit(), position.y * pixels_per_world_unit())
 }
 
 fn clamp_to_room(camera: &Camera2D, ctx: &GameContext, target: Vector2) -> Vector2 {
@@ -282,6 +287,16 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
     }
 }
 
+fn draw_clouds(d: &mut impl RaylibDraw, ctx: &GameContext) {
+    let per_px = pixels_per_world_unit() / PIXELS_PER_TILE as f32;
+    let (ox, oy) = CLOUD_SPRITE_OFFSET_PX;
+    let (w, h) = (CLOUD_TILES.0 as f32 * pixels_per_world_unit(), CLOUD_TILES.1 as f32 * pixels_per_world_unit());
+    for solid in ctx.world_state.terrain.solids.iter().filter(|s| s.one_way) {
+        let [x, y] = solid.body.rect.pos;
+        draw_cloud_px(d, &ctx.textures, (x - ox) as f32 * per_px, (y - oy) as f32 * per_px, w, h, 255);
+    }
+}
+
 fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext) {
     let ws = &ctx.world_state;
     let Some(room) = ws.room() else { return };
@@ -327,7 +342,7 @@ impl Screen for GameScreen {
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
 
         if ctx.updating {
-            ctx.world_state.update(dt, &ctx.controller);
+            ctx.world_state.update(dt, &mut ctx.controller);
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
         ctx.world_state.sfx.drain(..).for_each(|s| ctx.sfx.play(s));
@@ -418,6 +433,7 @@ impl Screen for GameScreen {
                 effect.draw(&mut d2, ppw);
             }
             draw_entities(&mut d2, ctx);
+            draw_clouds(&mut d2, ctx);
             layer(&mut d2, TileLayer::Midground);
             layer(&mut d2, TileLayer::Decoration);
             draw_decorations(&mut d2, ctx);
@@ -432,6 +448,7 @@ impl Screen for GameScreen {
             render_player(
                 &mut d2,
                 &ws.player,
+                ws.player.render_position(ws.alpha()),
                 &ctx.textures,
                 &mut shader,
                 &ctx.render_state.shader_locs,
@@ -469,7 +486,7 @@ impl Screen for GameScreen {
             let (rx, ry) = ws.player_room_pos();
             d.draw_fps(10, 10);
             d.draw_text(
-                &format!("Pos: ({:.2}, {:.2})   Vel: ({:.2}, {:.2})", p.position.x, p.position.y, p.velocity.x, p.velocity.y),
+                &format!("Pos: ({:.2}, {:.2})   Vel: ({:.2}, {:.2})", p.position().x, p.position().y, p.velocity.x, p.velocity.y),
                 10,
                 35,
                 20,

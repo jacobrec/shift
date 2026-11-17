@@ -5,7 +5,7 @@ use super::*;
 use game::pixels_per_world_unit;
 use super::tile_ops::{self, TileBox};
 use game::render::{draw_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_door_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
-use level_format::{arrival_rect, Cell, Entity, Room, TileLayer, Trigger};
+use level_format::{arrival_rect, direction_vector, CLOUD_TILES, Cell, Entity, Room, TileLayer, Trigger};
 
 pub const ZOOMS: [f32; 6] = [8.0, 16.0, 24.0, 32.0, 48.0, 64.0];
 
@@ -130,7 +130,7 @@ impl Editor {
     }
 
     fn placing_rotatable_entity(&self) -> bool {
-        self.active == LayerSel::Entities && self.tool == Tool::Brush && self.entity_kind.is_shroom()
+        self.active == LayerSel::Entities && self.tool == Tool::Brush && self.entity_kind.rotates()
     }
 
     pub fn rotation_available(&self) -> bool {
@@ -397,9 +397,7 @@ impl Editor {
                         let x = ((mx - grab.0).round() as i32).clamp(0, (rw - 2).max(0));
                         let y = ((my - grab.1).round() as i32).clamp(0, (rh - 2).max(0));
                         let p = &mut env.ws.player;
-                        p.position.x = x as f32;
-                        p.position.y = rh as f32 - y as f32 - p.height;
-                        p.velocity = Vector2::zero();
+                        *p = game::player::Player::new(x as f32, rh as f32 - y as f32 - p.size().y);
                     }
                 } else {
                     self.drag = Drag::None;
@@ -672,12 +670,13 @@ impl Editor {
         let (w, h) = match kind {
             EntityKind::Decoration => self.decoration_cells(env),
             EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
+            EntityKind::Cloud => CLOUD_TILES,
             _ => (w, h),
         };
         let image = self.decoration_image.clone();
         let mut new_id = String::new();
         if let Some(room) = env.ws.level.rooms.get_mut(&room_id) {
-            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind.is_shroom();
+            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind.is_shroom() || kind == EntityKind::Cloud;
             let (cx, cy) = ops::clamp_pos(room, x, y, if sized { w } else { 1 }, if sized { h } else { 1 });
             let e = ops::new_entity(room, kind, &image, self.entity_rotation, cx, cy, w, h);
             new_id = e.id().to_owned();
@@ -900,6 +899,7 @@ impl Editor {
                     game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
                 }
+                Entity::Cloud { direction, .. } => draw_cloud_marker(d, env.textures, r, *direction, a),
                 Entity::Hideshroom { rotation, .. } => {
                     game::render::draw_hideshroom_px(d, env.textures, 0.0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
@@ -1150,6 +1150,7 @@ impl Editor {
                     let kind = self.entity_kind;
                     let (w, h) = match kind {
                         EntityKind::Spawn | EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
+                        EntityKind::Cloud => CLOUD_TILES,
                         EntityKind::Decoration => self.decoration_cells(env),
                         _ => (1, 1),
                     };
@@ -1166,6 +1167,7 @@ impl Editor {
                     match kind {
                         EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
                         EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
+                        EntityKind::Cloud => draw_cloud_marker(d, env.textures, r, self.entity_rotation, 170),
                         _ => {}
                     }
                 } else {
@@ -1207,4 +1209,18 @@ fn dashed_rect(d: &mut RaylibDrawHandle, r: Rectangle, c: Color) {
     dashed(r.x + r.width, r.y, r.x + r.width, r.y + r.height);
     dashed(r.x + r.width, r.y + r.height, r.x, r.y + r.height);
     dashed(r.x, r.y + r.height, r.x, r.y);
+}
+
+fn draw_cloud_marker(d: &mut RaylibDrawHandle, textures: &game::TextureManager, r: Rectangle, direction: u8, alpha: u8) {
+    game::render::draw_cloud_px(d, textures, r.x, r.y, r.width, r.height, alpha);
+    let (dx, dy) = direction_vector(direction);
+    let dir = Vector2::new(dx as f32, dy as f32);
+    let side = Vector2::new(-dir.y, dir.x);
+    let center = Vector2::new(r.x + r.width / 2.0, r.y + r.height / 2.0);
+    let (tail, tip) = (center - dir * r.height * 0.4, center + dir * r.height * 0.4);
+    let color = fade(Color::new(40, 120, 220, 255), alpha);
+    d.draw_line_ex(tail, tip, 2.0, color);
+    for wing in [side, -side] {
+        d.draw_line_ex(tip, tip - dir * 6.0 + wing * 5.0, 2.0, color);
+    }
 }

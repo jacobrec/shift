@@ -22,14 +22,14 @@ impl Controller {
     }
 
     pub fn update(&mut self, rl: &RaylibHandle) {
-        self.jump_pressed =
+        self.jump_pressed |=
             rl.is_key_pressed(KeyboardKey::KEY_SPACE) || rl.is_key_pressed(KeyboardKey::KEY_Z);
         self.jump_held =
             rl.is_key_down(KeyboardKey::KEY_SPACE) || rl.is_key_down(KeyboardKey::KEY_Z);
 
-        self.up_pressed =
+        self.up_pressed |=
             rl.is_key_pressed(KeyboardKey::KEY_W) || rl.is_key_pressed(KeyboardKey::KEY_UP);
-        self.shift_pressed = rl.is_key_pressed(KeyboardKey::KEY_LEFT_SHIFT)
+        self.shift_pressed |= rl.is_key_pressed(KeyboardKey::KEY_LEFT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_RIGHT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_X);
 
@@ -63,6 +63,12 @@ impl Controller {
         } else {
             self.raycast_direction = Vector2::new(1.0, 0.0);
         }
+    }
+
+    pub fn end_step(&mut self) {
+        self.jump_pressed = false;
+        self.up_pressed = false;
+        self.shift_pressed = false;
     }
 
     pub fn set_raycast_direction(&mut self, direction: Vector2) {

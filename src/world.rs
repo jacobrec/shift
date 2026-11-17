@@ -1,5 +1,6 @@
 use crate::controller::Controller;
-use crate::player::Player;
+use crate::physics::{IRect, STEP};
+use crate::player::{Jump, Player};
 use crate::render::RoomRenderCache;
 use crate::terrain::Terrain;
 use crate::{format_issue, load_tile_overrides, tileset_infos, TextureManager};
@@ -17,6 +18,7 @@ const FADE_OUT_TIME: f32 = 0.15;
 const FADE_IN_TIME: f32 = 0.3;
 const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
+const MAX_FRAME_TIME: f32 = 0.25;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
 const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
@@ -158,6 +160,7 @@ pub struct WorldState {
     bounce_anim: Option<(String, f32)>,
     hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
+    accumulator: f32,
     transition: Transition,
     flash: f32,
     warned: HashSet<String>,
@@ -245,6 +248,7 @@ impl WorldState {
             bounce_cooldown: 0.0,
             bounce_anim: None,
             hideshroom_timers: std::collections::BTreeMap::new(),
+            accumulator: 0.0,
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -260,7 +264,8 @@ impl WorldState {
 
     pub fn player_room_pos(&self) -> (f32, f32) {
         let h = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
-        (self.player.position.x, h - self.player.position.y - self.player.height)
+        let p = &self.player;
+        (p.position().x, h - p.position().y - p.size().y)
     }
 
     pub fn room_ground_offset(&self) -> i32 {
@@ -292,9 +297,8 @@ impl WorldState {
         self.following_carrots.clear();
     }
 
-    fn player_center(&self) -> Vector2 {
-        let p = &self.player;
-        Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height / 2.0)
+    pub fn alpha(&self) -> f32 {
+        self.accumulator / STEP
     }
 
     fn update_following_carrots(&mut self, dt: f32) {
@@ -302,7 +306,7 @@ impl WorldState {
             return;
         }
         let p = &self.player;
-        if p.on_ground && self.terrain.firm_below(p.position.x, p.position.y, p.width, p.height) {
+        if p.on_ground && self.terrain.firm(p.rect().shifted(1, 1)) {
             let collected: Vec<FollowingCarrot> = self.following_carrots.drain(..).collect();
             self.sfx.push(crate::audio::Sfx::Pickup);
             for c in collected {
@@ -311,7 +315,7 @@ impl WorldState {
             }
             return;
         }
-        let mut leader = self.player_center();
+        let mut leader = self.player.center();
         for c in &mut self.following_carrots {
             let delta = leader - c.pos;
             let dist = delta.length();
@@ -351,7 +355,9 @@ impl WorldState {
     }
 
     pub fn reload_current_room(&mut self) {
+        let old = std::mem::replace(&mut self.terrain, Terrain::empty(0, 0));
         self.rebuild_terrain();
+        self.terrain.keep_clouds_of(old);
         self.render_dirty = true;
         if self.player_overlaps_solid() {
             self.die();
@@ -365,11 +371,12 @@ impl WorldState {
         self.room_id = id.to_owned();
         self.transition = Transition::None;
         self.effects.clear();
+        self.hideshroom_timers.clear();
         self.rebuild_terrain();
         self.render_dirty = true;
         self.camera_snap = true;
         self.player = Player::new(x, h - y - 2.0);
-        let center = self.player_center();
+        let center = self.player.center();
         for c in &mut self.following_carrots {
             c.pos = center;
         }
@@ -428,30 +435,12 @@ impl WorldState {
     }
 
     fn player_overlaps_solid(&self) -> bool {
-        let p = &self.player;
-        let inset = 0.0;
-        self.terrain.overlaps_solid(
-            p.position.x + inset,
-            p.position.y + inset,
-            p.width - 2.0 * inset,
-            p.height - 2.0 * inset,
-        )
+        self.terrain.blocked(self.player.rect())
     }
 
     fn player_overlaps_spike(&self) -> bool {
-        let p = &self.player;
-        let inset = 0.25;
-        self.terrain.overlaps_spike(
-            p.position.x + inset,
-            p.position.y + inset,
-            p.width - 2.0 * inset,
-            p.height - 4.0 * inset,
-        )
-    }
-
-    fn player_rect(&self) -> (f32, f32, f32, f32) {
-        let p = &self.player;
-        (p.position.x, p.position.y, p.width, p.height)
+        let rect = self.player.rect();
+        self.terrain.spiked(IRect::new(rect.pos[0] + 2, rect.pos[1] + 2, rect.size[0] - 4, rect.size[1] - 8))
     }
 
     fn entity_game_rect(&self, e: &Entity) -> (f32, f32, f32, f32) {
@@ -484,7 +473,6 @@ impl WorldState {
         }
         self.season = cp.season;
         self.enter_room(&cp.room, cp.x, cp.y);
-        self.hideshroom_timers.clear();
         self.flash = DEATH_FLASH_TIME;
     }
 
@@ -492,7 +480,17 @@ impl WorldState {
         self.checkpoint = Checkpoint { room: self.room_id.clone(), x, y, season: self.season };
     }
 
-    pub fn update(&mut self, dt: f32, controller: &Controller) {
+    pub fn update(&mut self, dt: f32, controller: &mut Controller) {
+        self.accumulator = (self.accumulator + dt).min(MAX_FRAME_TIME);
+        while self.accumulator >= STEP {
+            self.step(controller);
+            controller.end_step();
+            self.accumulator -= STEP;
+        }
+    }
+
+    fn step(&mut self, controller: &Controller) {
+        let dt = STEP;
         self.run_started |= self.room_id != self.level.level.start_room;
         if self.run_started {
             self.play_time += dt;
@@ -511,8 +509,7 @@ impl WorldState {
             effect.update(dt);
         }
         self.effects.retain(|e| !e.finished());
-        let p = &self.player;
-        let player_center = Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height / 2.0);
+        let player_center = self.player.center();
         for flock in &mut self.flocks {
             flock.update(dt, player_center, &self.terrain);
         }
@@ -543,26 +540,31 @@ impl WorldState {
             self.shift_season();
         }
 
+        if self.terrain.step_clouds(&mut self.player) {
+            self.die();
+            return;
+        }
+
         let pre_v = self.player.velocity;
-        if let Transition::Arriving { edge, .. } = &self.transition {
+        let jump = if let Transition::Arriving { edge, .. } = &self.transition {
             let mut auto = Controller::new();
             match edge {
                 Some(Edge::Left) => auto.input_dir.x = 1.0,
                 Some(Edge::Right) => auto.input_dir.x = -1.0,
                 _ => {}
             }
-            self.player.update(dt, &self.terrain, &auto);
+            self.player.update(&self.terrain, &auto)
         } else {
-            self.player.update(dt, &self.terrain, controller);
-        }
+            self.player.update(&self.terrain, controller)
+        };
 
-        if self.player.jumped {
+        if jump.is_some() {
             self.sfx.push(crate::audio::Sfx::Jump);
         }
 
-        if self.player.air_jumped {
+        if jump == Some(Jump::Air) {
             let p = &self.player;
-            let feet = Vector2::new(p.position.x + p.width / 2.0, p.position.y + p.height);
+            let feet = p.center() + Vector2::new(0.0, p.size().y / 2.0);
             let color = match self.season {
                 Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
                 Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
@@ -572,7 +574,7 @@ impl WorldState {
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {
             *t += dt;
-            let moved = (self.player.position - *start).length();
+            let moved = (self.player.position() - *start).length();
             let done = match edge {
                 Some(Edge::Left | Edge::Right) => moved >= ARRIVE_WALK_DISTANCE || *t >= ARRIVE_MAX_TIME,
                 Some(Edge::Top | Edge::Bottom) => *t >= FADE_IN_TIME + 0.05,
@@ -597,14 +599,14 @@ impl WorldState {
 
         if !self.in_transition() {
             let rh = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
-            if self.player.position.y > rh {
+            if self.player.position().y > rh {
                 self.die();
             }
         }
     }
 
     fn touch_entities(&mut self) {
-        let pr = self.player_rect();
+        let pr = self.player.tile_rect();
         let room = self.room_id.clone();
         let mut picked = Vec::new();
         let mut got_bowtie = false;
@@ -696,8 +698,8 @@ impl WorldState {
         let Some(room) = self.room() else { return };
         let (rw, rh) = (room.width, room.height);
         let p = &self.player;
-        let (px, py, pw, ph) = (p.position.x, p.position.y, p.width, p.height);
-        let pr = (px, py, pw, ph);
+        let pr = p.tile_rect();
+        let (px, py, pw, ph) = pr;
         let vel = |v: f32, pre: f32| if v != 0.0 { v } else { pre };
         let (vx, vy) = (vel(p.velocity.x, pre_v.x), vel(p.velocity.y, pre_v.y));
         let (ix, iy) = (controller.input_dir.x, controller.input_dir.y);
@@ -821,7 +823,7 @@ impl WorldState {
             return;
         }
         self.set_checkpoint(pending.check_x, pending.check_y);
-        let start = self.player.position;
+        let start = self.player.position();
         if pending.arrive_edge == Some(Edge::Bottom) {
             self.player.velocity.y = -ARRIVE_RISE_SPEED;
         }

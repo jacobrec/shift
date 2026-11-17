@@ -18,6 +18,7 @@ pub mod audio;
 pub mod controller;
 pub mod effects;
 pub mod game_screen;
+pub mod physics;
 pub mod player;
 pub mod render;
 pub mod terrain;

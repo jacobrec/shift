@@ -3,7 +3,7 @@ use super::layout::INSPECTOR;
 use super::ops::{self, LinkStatus};
 use super::ui::{self, rect, text, TextEvent, AMBER, RED, TEXT, TEXT_DIM};
 use super::*;
-use level_format::{Entity, Room, Trigger};
+use level_format::{Entity, Room, Trigger, DIRECTION_NAMES};
 
 const ID_FIELD: u32 = 2001;
 const ROOM_NAME_FIELD: u32 = 2020;
@@ -13,6 +13,9 @@ const W_FIELD: u32 = 2004;
 const H_FIELD: u32 = 2005;
 const TO_ROOM_DD: u32 = 2010;
 const TO_EXIT_DD: u32 = 2011;
+const DIRECTION_DD: u32 = 2012;
+const INTERVAL_FIELD: u32 = 2006;
+const SPEED_FIELD: u32 = 2007;
 
 impl Editor {
     pub(super) fn draw_inspector(&mut self, d: &mut RaylibDrawHandle, env: &mut Env) {
@@ -73,7 +76,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => carrots += 1,
                 Entity::Exit { .. } => exits += 1,
-                Entity::Spawn { .. } | Entity::Bowtie { .. } | Entity::Jumpshroom { .. } | Entity::Decoration { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Birds { .. } => {}
+                Entity::Spawn { .. } | Entity::Bowtie { .. } | Entity::Jumpshroom { .. } | Entity::Decoration { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Birds { .. } | Entity::Cloud { .. } => {}
             }
         }
         let incoming = ops::incoming_exits(&env.ws.level, &self.room_id);
@@ -223,6 +226,25 @@ impl Editor {
         text(d, &scope, fx, y + 6.0, TEXT);
         y += row;
 
+        if let Entity::Cloud { direction, interval, speed, .. } = e {
+            text(d, "Direction", x, y + 6.0, TEXT);
+            let names = DIRECTION_NAMES.map(str::to_owned);
+            if let Some(i) = self.ui.dropdown(d, DIRECTION_DD, rect(fx, y, 204.0, 24.0), &names, Some(*direction as usize % 4), "", true) {
+                self.edit_cloud(env, &id, move |dir, _, _| *dir = i as u8);
+            }
+            y += row;
+            text(d, "Every (s)", x, y + 6.0, TEXT);
+            if let Some(v) = self.float_field(d, INTERVAL_FIELD, rect(fx, y, 100.0, 24.0), *interval) {
+                self.edit_cloud(env, &id, move |_, every, _| *every = v);
+            }
+            y += row;
+            text(d, "Speed", x, y + 6.0, TEXT);
+            if let Some(v) = self.float_field(d, SPEED_FIELD, rect(fx, y, 100.0, 24.0), *speed) {
+                self.edit_cloud(env, &id, move |_, _, tiles_per_second| *tiles_per_second = v);
+            }
+            text(d, "tiles/s", fx + 110.0, y + 6.0, TEXT_DIM);
+        }
+
         if let Entity::Exit { trigger, w, h, to_room, to_exit, .. } = e {
             text(d, "Trigger", x, y + 6.0, TEXT);
             let (er, dr) = (rect(fx, y, 100.0, 24.0), rect(fx + 100.0, y, 100.0, 24.0));
@@ -304,6 +326,29 @@ impl Editor {
             },
             _ => None,
         }
+    }
+
+    fn float_field(&mut self, d: &mut RaylibDrawHandle, id: u32, r: Rectangle, value: f32) -> Option<f32> {
+        match self.ui.text_field(d, id, r, &value.to_string(), false, true) {
+            TextEvent::Committed(s) => match s.trim().parse::<f32>() {
+                Ok(v) if v > 0.0 && v != value => Some(v),
+                Ok(_) => None,
+                Err(_) => {
+                    self.say("Not a positive number");
+                    None
+                }
+            },
+            _ => None,
+        }
+    }
+
+    fn edit_cloud(&mut self, env: &mut Env, id: &str, f: impl FnOnce(&mut u8, &mut f32, &mut f32)) {
+        let season = self.season;
+        self.edit_entity(env, format!("edit {id}"), id, move |r, i| {
+            if let Entity::Cloud { direction, interval, speed, .. } = &mut r.entities.get_mut(season)[i] {
+                f(direction, interval, speed);
+            }
+        });
     }
 
     fn edit_entity(&mut self, env: &mut Env, label: String, id: &str, f: impl FnOnce(&mut Room, usize)) {

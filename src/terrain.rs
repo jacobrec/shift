@@ -1,11 +1,21 @@
-use level_format::{behavior_of, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
+use crate::physics::{IRect, Solid, PIXELS_PER_TILE, STEP};
+use crate::player::Player;
+use level_format::{behavior_of, direction_vector, CLOUD_TILES, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
 
 pub const BOUNCE_TOP_GAP: f32 = 0.375;
 const ICE_TOP_GAP: f32 = 0.625;
 pub type Rect = (f32, f32, f32, f32);
 
-fn rects_intersect(a: Rect, b: Rect) -> bool {
-    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+const CLOUD_HITBOX_PX: (i32, i32, i32, i32) = (4, 8, 24, 8);
+pub const CLOUD_SPRITE_OFFSET_PX: (i32, i32) = (CLOUD_HITBOX_PX.0, CLOUD_HITBOX_PX.1);
+const MIN_CLOUD_INTERVAL: f32 = 0.2;
+
+struct CloudSpawner {
+    id: String,
+    hitbox: IRect,
+    drift: [f32; 2],
+    interval: f32,
+    timer: f32,
 }
 
 pub fn shroom_rect(x: i32, y: i32, rotation: u8, room_height: i32, top_gap: f32) -> Rect {
@@ -33,7 +43,8 @@ pub struct Terrain {
     tiles: Vec<Tile>,
     slippery: Vec<bool>,
     soft: Vec<bool>,
-    blocks: Vec<Rect>,
+    pub solids: Vec<Solid>,
+    spawners: Vec<CloudSpawner>,
 }
 
 impl Terrain {
@@ -44,7 +55,8 @@ impl Terrain {
             tiles: vec![Tile::Air; (width.max(0) * height.max(0)) as usize],
             slippery: vec![false; (width.max(0) * height.max(0)) as usize],
             soft: vec![false; (width.max(0) * height.max(0)) as usize],
-            blocks: Vec::new(),
+            solids: Vec::new(),
+            spawners: Vec::new(),
         }
     }
 
@@ -65,13 +77,33 @@ impl Terrain {
                 terrain.soft[(gy * room.width + rx) as usize] = is_soft(overrides, cell.tileset());
             }
         }
+        terrain.spawners = room
+            .entities
+            .get(season)
+            .iter()
+            .filter_map(|e| match e {
+                Entity::Cloud { id, x, y, direction, interval, speed, .. } => {
+                    let (dx, dy) = direction_vector(*direction);
+                    let origin = IRect::from_tiles((*x as f32, (room.height - y - CLOUD_TILES.1) as f32, 0.0, 0.0));
+                    let (ox, oy, w, h) = CLOUD_HITBOX_PX;
+                    Some(CloudSpawner {
+                        id: id.clone(),
+                        hitbox: IRect::new(origin.pos[0] + ox, origin.pos[1] + oy, w, h),
+                        drift: [dx as f32 * speed, dy as f32 * speed],
+                        interval: interval.max(MIN_CLOUD_INTERVAL),
+                        timer: 0.0,
+                    })
+                }
+                _ => None,
+            })
+            .collect();
         if season == Season::Winter {
-            terrain.blocks = room
+            terrain.solids = room
                 .entities
                 .get(season)
                 .iter()
                 .filter_map(|e| match e {
-                    Entity::Bounceshroom { x, y, rotation, .. } => Some(shroom_rect(*x, *y, *rotation, room.height, ICE_TOP_GAP)),
+                    Entity::Bounceshroom { x, y, rotation, .. } => Some(Solid::new(IRect::from_tiles(shroom_rect(*x, *y, *rotation, room.height, ICE_TOP_GAP)), true)),
                     _ => None,
                 })
                 .collect();
@@ -97,50 +129,38 @@ impl Terrain {
         self.tiles[(y * self.width + x) as usize]
     }
 
-    fn block_hit(&self, x: f32, y: f32, w: f32, h: f32) -> Option<Rect> {
-        self.blocks.iter().copied().find(|b| rects_intersect((x, y, w, h), *b))
+    fn flag(&self, flags: &[bool], x: i32, y: i32) -> bool {
+        x >= 0 && x < self.width && y >= 0 && y < self.height && flags[(y * self.width + x) as usize]
     }
 
-    pub fn firm_below(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
-        let inset = 0.125;
-        let cy = (y + h + 0.1).floor() as i32;
-        let (x0, x1) = ((x + inset).floor() as i32, (x + w - inset).floor() as i32);
-        (x0..=x1).any(|cx| {
-            self.solid_terrain_at(cx, cy)
-                && !(cx >= 0 && cx < self.width && cy >= 0 && cy < self.height && self.soft[(cy * self.width + cx) as usize])
-        }) || self.block_hit(x + inset, y + h, w - inset * 2.0, 0.2).is_some()
+    fn hits(&self, rect: IRect, tile: impl Fn(i32, i32) -> bool, solid: impl Fn(&Solid) -> bool) -> bool {
+        rect.tile_span(1).any(|y| rect.tile_span(0).any(|x| tile(x, y)))
+            || self.solids.iter().any(|s| solid(s) && s.body.rect.overlaps(rect))
     }
 
-    pub fn slippery_below(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
-        let inset = 0.125;
-        let cy = (y + h + 0.1).floor() as i32;
-        let (x0, x1) = ((x + inset).floor() as i32, (x + w - inset).floor() as i32);
-        (x0..=x1).any(|cx| {
-            cx >= 0
-                && cx < self.width
-                && cy >= 0
-                && cy < self.height
-                && self.slippery[(cy * self.width + cx) as usize]
-                && self.tiles[(cy * self.width + cx) as usize] == Tile::Solid
-        }) || self.block_hit(x + inset, y + h, w - inset * 2.0, 0.2).is_some()
+    pub fn blocked(&self, rect: IRect) -> bool {
+        self.hits(rect, |x, y| self.solid_terrain_at(x, y), |s| s.collidable && !s.one_way)
     }
 
-    pub fn overlaps_slippery(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
-        let (x1, y1) = (x + w, y + h);
-        for cy in y.floor() as i32..=y1.floor() as i32 {
-            for cx in x.floor() as i32..=x1.floor() as i32 {
-                if cx >= 0
-                    && cx < self.width
-                    && cy >= 0
-                    && cy < self.height
-                    && self.slippery[(cy * self.width + cx) as usize]
-                    && self.tiles[(cy * self.width + cx) as usize] == Tile::Solid
-                {
-                    return true;
-                }
-            }
-        }
-        self.block_hit(x, y, w, h).is_some()
+    pub fn cloud_below(&self, rect: IRect) -> bool {
+        let below = rect.shifted(1, 1);
+        self.solids.iter().any(|s| s.one_way && s.body.rect.overlaps(below) && !s.body.rect.overlaps(rect))
+    }
+
+    pub fn standable(&self, rect: IRect) -> bool {
+        self.blocked(rect.shifted(1, 1)) || self.cloud_below(rect)
+    }
+
+    pub fn firm(&self, rect: IRect) -> bool {
+        self.hits(rect, |x, y| self.solid_terrain_at(x, y) && !self.flag(&self.soft, x, y), |s| s.collidable)
+    }
+
+    pub fn slippery(&self, rect: IRect) -> bool {
+        self.hits(rect, |x, y| self.solid_terrain_at(x, y) && self.flag(&self.slippery, x, y), |s| s.slippery)
+    }
+
+    pub fn spiked(&self, rect: IRect) -> bool {
+        self.hits(rect, |x, y| self.spike_at(x, y), |_| false)
     }
 
     pub fn solid_terrain_at(&self, x: i32, y: i32) -> bool {
@@ -151,46 +171,69 @@ impl Terrain {
         self.at(x, y) == Tile::Spike
     }
 
-    pub fn collides_with_solid_terrain(
-        &self,
-        x: f32,
-        y: f32,
-        width: f32,
-        height: f32,
-    ) -> Option<Rect> {
-        let left = x.floor() as i32;
-        let right = (x + width).floor() as i32;
-        let top = y.floor() as i32;
-        let bottom = (y + height).floor() as i32;
+    pub fn move_solid(&mut self, index: usize, delta: [f32; 2], player: &mut Player) -> bool {
+        let mut squished = false;
+        for axis in 0..2 {
+            let riding = player.is_riding(self.solids[index].body.rect);
+            self.solids[index].collidable = false;
+            let pixels = self.solids[index].body.advance(axis, delta[axis]);
+            self.solids[index].body.rect = self.solids[index].body.rect.shifted(axis, pixels);
+            let solid = self.solids[index].body.rect;
+            let one_way = self.solids[index].one_way;
+            let above = player.body.rect.pos[1] + player.body.rect.size[1] <= solid.pos[1] - pixels;
+            let pushed = pixels != 0
+                && solid.overlaps(player.body.rect)
+                && (!one_way || (axis == 1 && pixels < 0 && above));
+            if pushed || (pixels != 0 && riding) {
+                let amount = match (pushed, pixels > 0) {
+                    (false, _) => pixels,
+                    (true, true) => solid.pos[axis] + solid.size[axis] - player.body.rect.pos[axis],
+                    (true, false) => solid.pos[axis] - player.body.rect.pos[axis] - player.body.rect.size[axis],
+                };
+                squished |= player.body.move_axis(axis, amount as f32, |r| (!self.blocked(r)).then_some(r)) && pushed && !one_way;
+            }
+            self.solids[index].collidable = true;
+        }
+        squished
+    }
 
-        for check_y in top..=bottom {
-            for check_x in left..=right {
-                if self.solid_terrain_at(check_x, check_y) {
-                    return Some((check_x as f32, check_y as f32, 1.0, 1.0));
-                }
+    pub fn keep_clouds_of(&mut self, old: Terrain) {
+        for spawner in &mut self.spawners {
+            if let Some(previous) = old.spawners.iter().find(|p| p.id == spawner.id) {
+                spawner.timer = previous.timer;
             }
         }
-
-        self.block_hit(x, y, width, height)
+        self.solids.extend(old.solids.into_iter().filter(|s| s.one_way));
     }
 
-    fn overlaps(&self, x: f32, y: f32, w: f32, h: f32, pred: impl Fn(Tile) -> bool) -> bool {
-        let (x1, y1) = (x + w, y + h);
-        for cy in y.floor() as i32..y1.ceil() as i32 {
-            for cx in x.floor() as i32..x1.ceil() as i32 {
-                if pred(self.at(cx, cy)) {
-                    return true;
-                }
+    pub fn step_clouds(&mut self, player: &mut Player) -> bool {
+        for spawner in &mut self.spawners {
+            spawner.timer -= STEP;
+            if spawner.timer <= 0.0 {
+                spawner.timer += spawner.interval;
+                self.solids.push(Solid::cloud(spawner.hitbox, spawner.drift));
             }
         }
-        false
+        let per_step = PIXELS_PER_TILE as f32 * STEP;
+        let mut squished = false;
+        for index in 0..self.solids.len() {
+            let [dx, dy] = self.solids[index].drift;
+            if dx != 0.0 || dy != 0.0 {
+                if player.is_riding(self.solids[index].body.rect) {
+                    player.ride([dx, dy]);
+                }
+                squished |= self.move_solid(index, [dx * per_step, dy * per_step], player);
+            }
+        }
+        let solids = std::mem::take(&mut self.solids);
+        self.solids = solids.into_iter().filter(|s| !self.expired(s)).collect();
+        squished
     }
 
-    pub fn overlaps_solid(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
-        self.overlaps(x, y, w, h, |t| t == Tile::Solid) || self.block_hit(x, y, w, h).is_some()
-    }
-
-    pub fn overlaps_spike(&self, x: f32, y: f32, w: f32, h: f32) -> bool {
-        self.overlaps(x, y, w, h, |t| t == Tile::Spike)
+    fn expired(&self, solid: &Solid) -> bool {
+        let rect = solid.body.rect;
+        solid.drift != [0.0; 2]
+            && (rect.pos[1] >= self.height * PIXELS_PER_TILE
+                || self.hits(rect, |x, y| self.solid_terrain_at(x, y), |_| false))
     }
 }

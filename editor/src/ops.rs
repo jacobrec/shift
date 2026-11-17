@@ -118,8 +118,11 @@ pub enum EntityKind {
     Bounceshroom,
     Hideshroom,
     Birds,
+    Cloud,
 }
 
+pub const DEFAULT_CLOUD_INTERVAL: f32 = 3.0;
+pub const DEFAULT_CLOUD_SPEED: f32 = 4.0;
 pub const DECORATION_PREFIX: &str = "tiles/decorations/";
 
 pub fn decoration_images() -> Vec<&'static str> {
@@ -127,7 +130,7 @@ pub fn decoration_images() -> Vec<&'static str> {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 9] = [
+    pub const ALL: [EntityKind; 10] = [
         EntityKind::Spawn,
         EntityKind::Carrot,
         EntityKind::Bowtie,
@@ -135,6 +138,7 @@ impl EntityKind {
         EntityKind::Bounceshroom,
         EntityKind::Hideshroom,
         EntityKind::Birds,
+        EntityKind::Cloud,
         EntityKind::EdgeExit,
         EntityKind::DoorExit,
     ];
@@ -150,6 +154,7 @@ impl EntityKind {
             EntityKind::Bounceshroom => "Bounceshroom",
             EntityKind::Hideshroom => "Hideshroom",
             EntityKind::Birds => "Birds",
+            EntityKind::Cloud => "Cloud",
         }
     }
     pub fn id_prefix(self) -> &'static str {
@@ -164,10 +169,14 @@ impl EntityKind {
             EntityKind::Bounceshroom => "bounceshroom",
             EntityKind::Hideshroom => "hideshroom",
             EntityKind::Birds => "birds",
+            EntityKind::Cloud => "cloud",
         }
     }
     pub fn is_shroom(self) -> bool {
         matches!(self, EntityKind::Bounceshroom | EntityKind::Hideshroom)
+    }
+    pub fn rotates(self) -> bool {
+        self.is_shroom() || self == EntityKind::Cloud
     }
     pub fn is_exit(self) -> bool {
         matches!(self, EntityKind::EdgeExit | EntityKind::DoorExit)
@@ -184,6 +193,7 @@ pub fn entity_type_name(e: &Entity) -> &'static str {
         Entity::Bounceshroom { .. } => "Bounceshroom",
         Entity::Hideshroom { .. } => "Hideshroom",
         Entity::Birds { .. } => "Birds",
+        Entity::Cloud { .. } => "Cloud",
         Entity::Exit { trigger: Trigger::Edge, .. } => "Edge exit",
         Entity::Exit { trigger: Trigger::Door, .. } => "Door exit",
     }
@@ -220,6 +230,7 @@ pub fn new_entity(room: &Room, kind: EntityKind, image: &str, rotation: u8, x: i
         EntityKind::Bowtie => Entity::Bowtie { id, x, y },
         EntityKind::Jumpshroom => Entity::Jumpshroom { id, x, y },
         EntityKind::Birds => Entity::Birds { id, x, y },
+        EntityKind::Cloud => Entity::Cloud { id, x, y, direction: rotation % 4, interval: DEFAULT_CLOUD_INTERVAL, speed: DEFAULT_CLOUD_SPEED },
         EntityKind::Bounceshroom => Entity::Bounceshroom { id, x, y, rotation: rotation % 4 },
         EntityKind::Hideshroom => Entity::Hideshroom { id, x, y, rotation: rotation % 4 },
         EntityKind::Decoration => Entity::Decoration { id, image: image.to_owned(), x, y, w: w.max(1), h: h.max(1) },
@@ -295,7 +306,7 @@ pub fn rename_entity(room: &mut Room, season: Season, idx: usize, new_id: &str) 
         return Err(format!("ID \"{new_id}\" is already used in this room"));
     }
     match &mut room.entities.get_mut(season)[idx] {
-        Entity::Spawn { id, .. } | Entity::Carrot { id, .. } | Entity::Bowtie { id, .. } | Entity::Jumpshroom { id, .. } | Entity::Decoration { id, .. } | Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } | Entity::Birds { id, .. } | Entity::Exit { id, .. } => {
+        Entity::Spawn { id, .. } | Entity::Carrot { id, .. } | Entity::Bowtie { id, .. } | Entity::Jumpshroom { id, .. } | Entity::Decoration { id, .. } | Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } | Entity::Birds { id, .. } | Entity::Cloud { id, .. } | Entity::Exit { id, .. } => {
             *id = new_id.to_owned()
         }
     }

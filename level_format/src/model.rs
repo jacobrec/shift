@@ -189,7 +189,14 @@ pub enum Trigger {
     Door,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub const CLOUD_TILES: (i32, i32) = (4, 2);
+pub const DIRECTION_NAMES: [&str; 4] = ["Up", "Right", "Down", "Left"];
+
+pub fn direction_vector(direction: u8) -> (i32, i32) {
+    [(0, -1), (1, 0), (0, 1), (-1, 0)][direction as usize % 4]
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Entity {
     Spawn { id: String, x: i32, y: i32 },
     Carrot { id: String, x: i32, y: i32 },
@@ -211,6 +218,7 @@ pub enum Entity {
         #[serde(default)]
         rotation: u8,
     },
+    Cloud { id: String, x: i32, y: i32, direction: u8, interval: f32, speed: f32 },
     Exit { id: String, trigger: Trigger, x: i32, y: i32, w: i32, h: i32, to_room: String, to_exit: String },
 }
 
@@ -225,6 +233,7 @@ impl Entity {
             | Entity::Bounceshroom { id, .. }
             | Entity::Hideshroom { id, .. }
             | Entity::Birds { id, .. }
+            | Entity::Cloud { id, .. }
             | Entity::Exit { id, .. } => id,
         }
     }
@@ -238,6 +247,7 @@ impl Entity {
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Hideshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
+            | Entity::Cloud { x, y, .. }
             | Entity::Exit { x, y, .. } => (x, y),
         }
     }
@@ -251,6 +261,7 @@ impl Entity {
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Hideshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
+            | Entity::Cloud { x, y, .. }
             | Entity::Exit { x, y, .. } => {
                 *x = nx;
                 *y = ny;
@@ -260,6 +271,7 @@ impl Entity {
     pub fn size(&self) -> (i32, i32) {
         match *self {
             Entity::Spawn { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Bowtie { .. } => (2, 2),
+            Entity::Cloud { .. } => (CLOUD_TILES.0, CLOUD_TILES.1),
             Entity::Carrot { .. } | Entity::Jumpshroom { .. } | Entity::Birds { .. } => (1, 1),
             Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }
