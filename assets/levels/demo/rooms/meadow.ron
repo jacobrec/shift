@@ -5,7 +5,7 @@ Room(
     name: "Meadow",
     background: Shared(Tiles(
         legend: {
-            'd': Auto("tiles/dirt_tile"),
+            'd': Auto("tiles/dirt"),
             't': Auto("tiles/tree"),
         },
         rows: [
@@ -25,12 +25,12 @@ Room(
             ".......ttttt..t.tt..tt..tttttt....tt....",
             ".......tt.tt..t.ttt.tt..tt..tt....tt....",
             "..........tt..t.tttttt..tt..tt....tt....",
-            ".dd......ttt.tt...tt....tt..tt....tt....",
-            ".dddd....tt..tt...tt....tt..tt....tt....",
-            ".ddddd...tt..tt...tt....tt..tt....tt....",
-            ".ddddd...tt..tt...tt....tt..tt....tt....",
-            ".ddddd...tt..tt...tt....tt..tt....tt....",
-            ".........tt..tt...tt....tt..tt....tt....",
+            ".........ttt.tt...tt....tt..tt....tt....",
+            "d........tt..tt...tt....tt..tt....tt....",
+            "ddd......tt..tt...tt....tt..tt....tt....",
+            "dddd.....tt..tt...tt....tt..tt....tt....",
+            "dddd.....tt..tt...tt....tt..tt....tt....",
+            "ddddd....tt..tt...tt....tt..tt....tt....",
             "........................tt..tt..........",
             "........................tt..............",
         ],
@@ -38,9 +38,10 @@ Room(
     midground: PerSeason(
         summer: Tiles(
             legend: {
-                '#': Fixed("tiles/spikes", 0, 0),
+                '#': Fixed("tiles/grass", 1, 1),
+                '%': Fixed("tiles/grass", 3, 4),
                 'g': Auto("tiles/grass"),
-                's': Auto("tiles/spikes"),
+                't': Auto("tiles/thorns"),
             },
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggg",
@@ -64,7 +65,7 @@ Room(
                 "g.......................................",
                 "g.......................................",
                 "g.......................................",
-                "ggggggggggggggsssssss##ssssssssssssssggg",
+                "ggggggggggggg%t#%tttttttttttttt#%tttt#gg",
                 "gggggggggggggggggggggggggggggggggggggggg",
                 "gggggggggggggggggggggggggggggggggggggggg",
             ],
