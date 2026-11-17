@@ -164,6 +164,10 @@ impl Player {
         self.position() + self.size() / 2.0
     }
 
+    pub fn is_walking(&self) -> bool {
+        self.on_ground && self.velocity.x != 0.0 && !(self.on_ice && !self.has_move_input)
+    }
+
     pub fn is_riding(&self, solid: IRect) -> bool {
         self.on_ground && self.body.rect.shifted(1, 1).overlaps(solid)
     }

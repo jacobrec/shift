@@ -1,20 +1,27 @@
+use rand::RngExt;
 use raylib::prelude::*;
 
-const JUMP_VOLUME: f32 = 0.4;
+const JUMP_VOLUME: f32 = 0.8;
 const HURT_VOLUME: f32 = 1.0;
 const PICKUP_VOLUME: f32 = 0.9;
+const STEP_VOLUME: f32 = 0.2;
+const LAND_VOLUME: f32 = 1.0;
 
 #[derive(Clone, Copy)]
 pub enum Sfx {
     Jump,
     Hurt,
     Pickup,
+    Step,
+    Land,
 }
 
 pub struct SfxBank {
     jump: Sound<'static>,
     hurt: Sound<'static>,
     pickup: Sound<'static>,
+    steps: Vec<Sound<'static>>,
+    land: Sound<'static>,
 }
 
 impl SfxBank {
@@ -25,10 +32,19 @@ impl SfxBank {
             sound.set_volume(volume);
             sound
         };
+        let mut step_files: Vec<_> = std::fs::read_dir("assets/sfx/steps")
+            .expect("steps dir")
+            .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
+            .filter(|name| name.starts_with("step"))
+            .collect();
+        step_files.sort();
+        let steps = step_files.iter().map(|name| load(&format!("steps/{}", name.trim_end_matches(".wav")), STEP_VOLUME)).collect();
         SfxBank {
             jump: load("jump", JUMP_VOLUME),
             hurt: load("hurt", HURT_VOLUME),
             pickup: load("pickup", PICKUP_VOLUME),
+            steps,
+            land: load("landing", LAND_VOLUME),
         }
     }
 
@@ -37,6 +53,8 @@ impl SfxBank {
             Sfx::Jump => self.jump.play(),
             Sfx::Hurt => self.hurt.play(),
             Sfx::Pickup => self.pickup.play(),
+            Sfx::Land => self.land.play(),
+            Sfx::Step => self.steps[rand::rng().random_range(0..self.steps.len())].play(),
         }
     }
 }

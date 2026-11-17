@@ -19,6 +19,8 @@ const FADE_IN_TIME: f32 = 0.3;
 const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const MAX_FRAME_TIME: f32 = 0.25;
+const STEP_SOUND_INTERVAL: f32 = 0.4;
+const LAND_SOUND_MIN_SPEED: f32 = 1.0;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
 const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
@@ -161,6 +163,7 @@ pub struct WorldState {
     hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     accumulator: f32,
+    step_sound_timer: f32,
     transition: Transition,
     flash: f32,
     warned: HashSet<String>,
@@ -249,6 +252,7 @@ impl WorldState {
             bounce_anim: None,
             hideshroom_timers: std::collections::BTreeMap::new(),
             accumulator: 0.0,
+            step_sound_timer: 0.0,
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -546,6 +550,7 @@ impl WorldState {
         }
 
         let pre_v = self.player.velocity;
+        let was_on_ground = self.player.on_ground;
         let jump = if let Transition::Arriving { edge, .. } = &self.transition {
             let mut auto = Controller::new();
             match edge {
@@ -560,6 +565,20 @@ impl WorldState {
 
         if jump.is_some() {
             self.sfx.push(crate::audio::Sfx::Jump);
+        }
+
+        if !was_on_ground && self.player.on_ground && pre_v.y > LAND_SOUND_MIN_SPEED {
+            self.sfx.push(crate::audio::Sfx::Land);
+        }
+
+        if self.player.is_walking() {
+            self.step_sound_timer -= dt;
+            if self.step_sound_timer <= 0.0 {
+                self.step_sound_timer = STEP_SOUND_INTERVAL;
+                self.sfx.push(crate::audio::Sfx::Step);
+            }
+        } else {
+            self.step_sound_timer = 0.0;
         }
 
         if jump == Some(Jump::Air) {

@@ -110,8 +110,7 @@ fn render_player(
     let texture = if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
-        let sliding_on_ice = player.on_ice && !player.has_move_input;
-        if player.velocity.x != 0.0 && !sliding_on_ice {
+        if player.is_walking() {
             animate!(pt.walk, WALK_FRAME_LENGTH)
         } else {
             let scratch_len = pt.scratch.len() as f32 * SCRATCH_FRAME_LENGTH;
