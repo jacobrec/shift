@@ -1,10 +1,10 @@
 use rand::RngExt;
 use raylib::prelude::*;
 
-const JUMP_VOLUME: f32 = 0.8;
+const JUMP_VOLUME: f32 = 0.5;
 const HURT_VOLUME: f32 = 1.0;
-const PICKUP_VOLUME: f32 = 0.9;
-const STEP_VOLUME: f32 = 0.2;
+const PICKUP_VOLUME: f32 = 1.0;
+const STEP_VOLUME: f32 = 0.1;
 const LAND_VOLUME: f32 = 1.0;
 
 #[derive(Clone, Copy)]

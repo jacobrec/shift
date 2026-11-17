@@ -147,6 +147,7 @@ pub struct WorldState {
     pub play_time: f32,
     pub run_started: bool,
     pub has_bowtie: bool,
+    pub has_double_jump: bool,
     jumpshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     pub render_cache: Option<RoomRenderCache>,
@@ -238,6 +239,7 @@ impl WorldState {
             play_time: 0.0,
             run_started: false,
             has_bowtie: false,
+            has_double_jump: true,
             jumpshroom_timers: std::collections::BTreeMap::new(),
             render_cache: None,
             render_dirty: true,
@@ -549,6 +551,7 @@ impl WorldState {
             return;
         }
 
+        self.player.max_air_jumps = if self.has_double_jump { crate::player::MAX_AIR_JUMPS } else { 0 };
         let pre_v = self.player.velocity;
         let was_on_ground = self.player.on_ground;
         let jump = if let Transition::Arriving { edge, .. } = &self.transition {
@@ -650,7 +653,7 @@ impl WorldState {
             }
         }
         if !shrooms.is_empty() {
-            self.player.air_jumps = crate::player::MAX_AIR_JUMPS;
+            self.player.air_jumps = self.player.max_air_jumps;
             self.sfx.push(crate::audio::Sfx::Pickup);
             self.jumpshroom_timers.extend(shrooms.into_iter().map(|k| (k, JUMPSHROOM_REGROW_TIME)));
         }

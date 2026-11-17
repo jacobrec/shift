@@ -144,7 +144,7 @@ impl EntityKind {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            EntityKind::Spawn => "Spawn",
+            EntityKind::Spawn => "Test spawn",
             EntityKind::Carrot => "Carrot",
             EntityKind::Bowtie => "Bowtie",
             EntityKind::Jumpshroom => "Jumpshroom",

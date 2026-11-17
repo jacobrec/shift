@@ -98,6 +98,7 @@ pub struct Player {
     pub time: f32,
     pub idle_time: f32,
     pub air_jumps: i32,
+    pub max_air_jumps: i32,
 }
 
 impl Player {
@@ -132,6 +133,7 @@ impl Player {
             time: 0.0,
             idle_time: 0.0,
             air_jumps: 0,
+            max_air_jumps: MAX_AIR_JUMPS,
         }
     }
 
@@ -184,7 +186,7 @@ impl Player {
     pub fn launch(&mut self, velocity: Vector2) {
         self.velocity = velocity;
         self.on_ground = false;
-        self.air_jumps = MAX_AIR_JUMPS;
+        self.air_jumps = self.max_air_jumps;
         self.var_jump_frames = 0;
         self.force_frames = 0;
         self.launch_frames = LAUNCH_FRAMES;
@@ -197,6 +199,7 @@ impl Player {
         let input_dir = controller.input_dir;
 
         self.previous = self.body.rect.pos;
+        self.air_jumps = self.air_jumps.min(self.max_air_jumps);
         self.time += STEP;
         for since in [&mut self.since_ground, &mut self.since_jump_try, &mut self.since_action] {
             since.tick();
@@ -218,7 +221,7 @@ impl Player {
         self.is_sliding = false;
         if self.on_ground {
             self.wall_slide_time = WALL_SLIDE_TIME;
-            self.air_jumps = MAX_AIR_JUMPS;
+            self.air_jumps = self.max_air_jumps;
             self.since_ground.reset();
         }
 

@@ -179,6 +179,8 @@ pub struct Editor {
     preview: Option<Preview>,
     pub selected: Option<String>,
     pub player_selected: bool,
+    pub test_spawn: Option<(String, i32, i32)>,
+    pub both_seasons: bool,
     pub multi: Vec<String>,
     pub tsel: Option<TileBox>,
     pub clipboard: Option<Clipboard>,
@@ -259,6 +261,8 @@ impl Editor {
             preview: None,
             selected: None,
             player_selected: false,
+            test_spawn: None,
+            both_seasons: false,
             multi: Vec::new(),
             tsel: None,
             clipboard: None,
@@ -337,18 +341,25 @@ impl Editor {
         env.ws.collected_carrots.clear();
         env.ws.following_carrots.clear();
         let same_room = env.ws.room_id == self.room_id;
+        let test_spawn = self.test_spawn.clone().filter(|(room, ..)| *room == self.room_id && !from_cursor);
         env.ws.season = self.season;
         self.pasting = false;
         self.ov_open = false;
-        if same_room && !from_cursor {
+        if same_room && !from_cursor && test_spawn.is_none() {
             env.ws.reload_current_room();
         } else {
-            let spot = self
+            let cursor_spot = self
                 .cursor_cell
                 .filter(|_| self.mouse_over_canvas())
-                .map(|(x, y)| (x.clamp(0, (rw - 2).max(0)), y.clamp(0, (rh - 2).max(0))))
+                .map(|(x, y)| (x.clamp(0, (rw - 2).max(0)), y.clamp(0, (rh - 2).max(0))));
+            let spot = test_spawn
+                .map(|(_, x, y)| (x, y))
+                .or(cursor_spot)
                 .unwrap_or_else(|| ops::default_player_spot(room, self.season));
             let room_id = self.room_id.clone();
+            if from_cursor && cursor_spot.is_some() {
+                self.test_spawn = Some((room_id.clone(), spot.0, spot.1));
+            }
             env.ws.enter_room(&room_id, spot.0 as f32, spot.1 as f32);
             env.ws.checkpoint =
                 Checkpoint { room: room_id, x: spot.0 as f32, y: spot.1 as f32, season: self.season };

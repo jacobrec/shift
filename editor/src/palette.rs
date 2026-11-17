@@ -76,6 +76,14 @@ impl Editor {
             (_, PaintMode::Terrain) => self.draw_terrain_palette(d, env),
             (_, PaintMode::Tile) => self.draw_tile_palette(d, env),
         }
+        if matches!(self.active, LayerSel::Tile(layer) if layer != TileLayer::Decoration) {
+            let shared = env.ws.level.rooms.get(&self.room_id).is_none_or(|r| ops::layer_is_shared(r, self.active));
+            let r = rect(PALETTE.x + 8.0, PALETTE.y + PALETTE.height - 44.0, 16.0, 16.0);
+            if self.ui.check(d, r, "Place in both seasons", self.both_seasons || shared, !shared) {
+                self.both_seasons = !self.both_seasons;
+            }
+            self.ui.tip(r, if shared { "This layer is shared: edits already affect both seasons" } else { "Brush, rectangle, fill, erase and stamps also apply to the other season" });
+        }
     }
 
     fn draw_terrain_palette(&mut self, d: &mut RaylibDrawHandle, env: &mut Env) {
@@ -97,7 +105,7 @@ impl Editor {
                 needle.is_empty() || t.id.to_lowercase().contains(&needle)
             })
             .collect();
-        let list_r = rect(PALETTE.x, PALETTE.y + 60.0, PALETTE.width, PALETTE.height - 60.0 - 26.0);
+        let list_r = rect(PALETTE.x, PALETTE.y + 60.0, PALETTE.width, PALETTE.height - 60.0 - 50.0);
         let mut rows: Vec<Row> = Vec::new();
         let mut last_folder: Option<&str> = None;
         for &i in &list {
@@ -383,6 +391,9 @@ impl Editor {
         }
         text(d, "Click a type, then click in the room", x, y + 8.0, TEXT_DIM);
         text(d, "to place it. Drag to size an exit.", x, y + 24.0, TEXT_DIM);
+        if self.entity_kind == EntityKind::Spawn {
+            text(d, "Session only: never saved. Play starts here.", x, y + 40.0, TEXT_DIM);
+        }
         if self.entity_kind.rotates() {
             text(d, &format!("Wheel / Q: rotate ({} deg)", self.entity_rotation as i32 * 90), x, y + 40.0, TEXT_DIM);
         }

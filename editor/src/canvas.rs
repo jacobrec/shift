@@ -116,9 +116,11 @@ impl Editor {
     fn place_stamp(&mut self, env: &mut Env, clip: super::tile_ops::Clip, cell: (i32, i32)) {
         let LayerSel::Tile(layer) = self.active else { return };
         let (ox, oy) = (cell.0 - clip.w / 2, cell.1 - clip.h / 2);
-        let season = self.season;
+        let seasons = self.paint_seasons();
         self.edit_room(env, format!("place tiles ({})", self.active.label()), |room| {
-            super::tile_ops::paste(room.layer_mut(layer).get_mut(season), &clip, ox, oy);
+            for season in seasons {
+                super::tile_ops::paste(room.layer_mut(layer).get_mut(season), &clip, ox, oy);
+            }
         });
     }
 
@@ -177,10 +179,22 @@ impl Editor {
         self.apply_paint(env, &cells, paint.as_ref());
     }
 
+    fn paint_seasons(&self) -> Vec<Season> {
+        if self.both_seasons {
+            vec![self.season, self.season.other()]
+        } else {
+            vec![self.season]
+        }
+    }
+
     pub(super) fn apply_paint(&mut self, env: &mut Env, cells: &[(i32, i32)], paint: Option<&Cell>) {
         let LayerSel::Tile(layer) = self.active else { return };
         let ws = &mut *env.ws;
         let Some(room) = ws.level.rooms.get_mut(&self.room_id) else { return };
+        let other = self.both_seasons.then(|| self.season.other());
+        if let Some(other) = other {
+            ops::paint(room, layer, other, cells, paint);
+        }
         if let Some((x0, y0, x1, y1)) = ops::paint(room, layer, self.season, cells, paint) {
             self.version += 1;
             ws.render_dirty = true;
@@ -627,6 +641,10 @@ impl Editor {
                 }
             }
             (Tool::Brush, _, true) | (Tool::Erase, true, _) => {
+                if hit.is_none() && self.test_spawn_at(cell) {
+                    self.test_spawn = None;
+                    self.say("Test spawn removed");
+                }
                 if let Some(idx) = hit {
                     let id = room.entities.get(season)[idx].id().to_owned();
                     self.delete_entities(env, std::slice::from_ref(&id));
@@ -658,7 +676,22 @@ impl Editor {
             .map_or((1, 1), |t| ((t.width + tile - 1) / tile, (t.height + tile - 1) / tile))
     }
 
+    fn place_test_spawn(&mut self, env: &Env, x: i32, y: i32) {
+        let Some(room) = env.ws.level.rooms.get(&self.room_id) else { return };
+        let (x, y) = ops::clamp_pos(room, x, y, 2, 2);
+        self.test_spawn = Some((self.room_id.clone(), x, y));
+        self.say("Test spawn placed (session only, never saved)");
+    }
+
+    fn test_spawn_at(&self, (cx, cy): (i32, i32)) -> bool {
+        self.test_spawn.as_ref().is_some_and(|(room, x, y)| *room == self.room_id && (*x..*x + 2).contains(&cx) && (*y..*y + 2).contains(&cy))
+    }
+
     fn finish_place(&mut self, env: &mut Env, kind: EntityKind, x: i32, y: i32, w: i32, h: i32) {
+        if kind == EntityKind::Spawn {
+            self.place_test_spawn(env, x, y);
+            return;
+        }
         let season = self.season;
         let armed = if kind.is_exit() { self.armed_link.take() } else { None };
         let room_id = self.room_id.clone();
@@ -866,11 +899,24 @@ impl Editor {
         }
     }
 
+    fn draw_test_spawn(&self, d: &mut RaylibDrawHandle, env: &Env, a: u8) {
+        let Some((room, x, y)) = &self.test_spawn else { return };
+        if *room != self.room_id {
+            return;
+        }
+        let r = self.cell_rect(*x, *y, 2, 2);
+        let tex = &env.textures.player.bunny.idle[0];
+        d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), r, Vector2::zero(), 0.0, Color::new(255, 255, 255, a));
+        d.draw_rectangle_lines_ex(r, 2.0, fade(ORANGE, a));
+        text(d, "Test spawn", r.x, r.y - 14.0, fade(ORANGE, a));
+    }
+
     fn draw_entities(&self, d: &mut RaylibDrawHandle, env: &Env, room: &Room) {
         if !self.layer_visible[LayerSel::Entities.index()] {
             return;
         }
         let a = self.entity_alpha();
+        self.draw_test_spawn(d, env, a);
         let z = self.zoom;
         for e in room.entities.get(self.season) {
             if e.is_exit() {

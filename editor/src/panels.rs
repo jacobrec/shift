@@ -269,11 +269,21 @@ impl Editor {
         self.ui.tip(zin, "Zoom in");
         x += 126.0;
         d.draw_line((x - 8.0) as i32, 880, (x - 8.0) as i32, 896, Color::new(170, 170, 170, 255));
+        let double_jump = rect(1300.0, y - 1.0, 16.0, 16.0);
+        if self.ui.check(d, double_jump, "Has double jump", env.ws.has_double_jump, true) {
+            env.ws.has_double_jump = !env.ws.has_double_jump;
+        }
+        self.ui.tip(double_jump, "Play with the air jump unlocked");
+        let bowtie = rect(1470.0, y - 1.0, 16.0, 16.0);
+        if self.ui.check(d, bowtie, "Has bowtie", env.ws.has_bowtie, true) {
+            env.ws.has_bowtie = !env.ws.has_bowtie;
+        }
+        self.ui.tip(bowtie, "Play with the bowtie already collected (Shift switches season)");
         if let Some((msg, t0)) = &self.message {
             let age = self.ui.inp.time - t0;
             if age < 3.0 {
                 let a = if age > 2.4 { ((3.0 - age) / 0.6 * 255.0) as u8 } else { 255 };
-                text(d, &ui::fit_text(msg, 1600.0 - x - 10.0), x, y, Color::new(20, 20, 20, a));
+                text(d, &ui::fit_text(msg, 1280.0 - x), x, y, Color::new(20, 20, 20, a));
             } else {
                 self.message = None;
             }

@@ -238,7 +238,7 @@ Room(
             y: 1,
             w: 1,
             h: 3,
-            to_room: "meadow_3",
+            to_room: "meadow_last",
             to_exit: "exit_02",
         ),
         Exit(
