@@ -239,7 +239,7 @@ impl WorldState {
             play_time: 0.0,
             run_started: false,
             has_bowtie: false,
-            has_double_jump: true,
+            has_double_jump: false,
             jumpshroom_timers: std::collections::BTreeMap::new(),
             render_cache: None,
             render_dirty: true,
