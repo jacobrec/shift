@@ -150,7 +150,7 @@ Room(
             y: 2,
             w: 1,
             h: 3,
-            to_room: "meadow_last",
+            to_room: "meadow_5",
             to_exit: "exit_01",
         ),
         Carrot(
