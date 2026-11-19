@@ -9,26 +9,34 @@ month. Character is a bunny. Collectable "carrots"
 
 ## TODO:
 ### Tilesets
-- Leaf tileset
-- Tree tileset
-- Winter spikes (Ice)
-- Summer spikes (Thrones)
-- Winter spikes (dead pointy branches
-- Water?
-- Snow
+- Dirt tile
+- Stone tiles
+- Thin branches for background
 
 ### Animations
-- Movement
-- Jumping
-- Wall sliding
-- Double jumping?
+- Going through holes
+- Death animation
+- Ending scene
+- Begining scene
+- More idle animations
 
 ### Effects
-- Running water, like streams
-- little birds that fly away
-- screen particles, like snow, or pollen/leaves
-- season transition effect (falling yellow red leaves, flowers and sun?)
+- Season transition effect (falling yellow red leaves, flowers and sun?)
+- Room transition pan
+- No particle effects in burrow
+- Walljump puff
+
+### Mechanics
+- Thin one way platforms
+- Fixed path moving platforms
+- Assist mode (slow time, and checkpoints)
+- Hitbox tweaks: feels unfair (maybe octagon? Maybe pixel perfect)
+- Pause menu
 
 ### Level design
+- Finish forest
+- Finish waterfall
 
-
+### Music
+- Menu song
+- Background song
