@@ -362,25 +362,23 @@ pub fn draw_backgrounds(
     screen_w: f32,
     screen_h: f32,
     from_center_x: f32,
-    rise: f32,
+    climb: f32,
     season: Season,
     pixel_scale: f32,
-    zoom: f32,
 ) {
     let layers = textures.background_layers_in(tile_season(season));
     for (i, tex) in layers.iter().enumerate() {
         let f = background_parallax(i, layers.len());
-        let pan = Vector2::new(from_center_x * f, -rise * f * zoom);
-        draw_background_layer(d, tex, screen_w, screen_h, pan, pixel_scale);
+        draw_background_layer(d, tex, screen_w, screen_h, from_center_x * f, climb, pixel_scale);
     }
 }
 
-fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan: Vector2, pixel_scale: f32) {
+fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan_x: f32, climb: f32, pixel_scale: f32) {
     let (tw, th) = (tex.width as f32, tex.height as f32);
-    let scale = pixel_scale.max(screen_w / tw).max(screen_h / th);
+    let scale = pixel_scale.max(screen_w / tw).max(screen_h / (th / 2.0));
     let (iw, ih) = (tw * scale, th * scale);
-    let y = ((screen_h - ih) - pan.y).clamp(screen_h - ih, 0.0);
-    let mut x = ((screen_w - iw) / 2.0 - pan.x).rem_euclid(iw) - iw;
+    let y = screen_h - ih + climb * (ih / 2.0 - screen_h);
+    let mut x = ((screen_w - iw) / 2.0 - pan_x).rem_euclid(iw) - iw;
     let src = Rectangle::new(0.0, 0.0, tw, th);
     while x < screen_w {
         d.draw_texture_pro(tex, src, Rectangle::new(x.floor(), y.floor(), iw.ceil() + 1.0, ih.ceil()), Vector2::zero(), 0.0, Color::WHITE);
@@ -509,10 +507,10 @@ pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f3
 }
 
 pub fn draw_door_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
-    let Some(door) = textures.entities.door.last() else { return };
+    let hole = &textures.entities.hole;
     d.draw_texture_pro(
-        door,
-        Rectangle::new(0.0, 0.0, door.width as f32, door.height as f32),
+        hole,
+        Rectangle::new(0.0, 0.0, hole.width as f32, hole.height as f32),
         Rectangle::new(x, y, w, h),
         Vector2::zero(),
         0.0,

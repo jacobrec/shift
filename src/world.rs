@@ -27,6 +27,7 @@ const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
 const CARROT_FOLLOW_GAP: f32 = 1.3;
 const CARROT_FOLLOW_RATE: f32 = 12.0;
 const BOUNCE_SPEED: f32 = 30.0;
+const BOUNCE_VERTICAL_SPEED: f32 = 42.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
 const BOUNCE_ANIM_TIME: f32 = 0.3;
 const BOUNCE_FRAMES: usize = 4;
@@ -155,6 +156,7 @@ pub struct WorldState {
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
+    pub world_height: i32,
     pub following_carrots: Vec<FollowingCarrot>,
     pub effects: Vec<Box<dyn crate::effects::Effect>>,
     pub sfx: Vec<crate::audio::Sfx>,
@@ -246,6 +248,7 @@ impl WorldState {
             camera_snap: true,
             room_banner: None,
             ground_offsets: std::collections::BTreeMap::new(),
+            world_height: 0,
             following_carrots: Vec::new(),
             effects: Vec::new(),
             sfx: Vec::new(),
@@ -419,6 +422,7 @@ impl WorldState {
 
     fn rebuild_terrain(&mut self) {
         self.ground_offsets = level_format::ground_offsets(&self.level.rooms);
+        self.world_height = self.level.rooms.iter().map(|(id, r)| self.ground_offsets.get(id).copied().unwrap_or(0) + r.height).max().unwrap_or(0);
         self.terrain = match self.level.rooms.get(&self.room_id) {
             Some(room) => Terrain::from_room(room, self.season, &self.overrides),
             None => Terrain::empty(0, 0),
@@ -699,7 +703,7 @@ impl WorldState {
         let player_center = Vector2::new(pr.0 + pr.2 / 2.0, pr.1 + pr.3 / 2.0);
         let away = player_center - center;
         let dir = if away.length() > 0.001 { away.normalized() } else { Vector2::new(0.0, -1.0) };
-        self.player.launch(dir * BOUNCE_SPEED);
+        self.player.launch(Vector2::new(dir.x * BOUNCE_SPEED, dir.y * BOUNCE_VERTICAL_SPEED));
         self.bounce_cooldown = BOUNCE_COOLDOWN;
         self.sfx.push(crate::audio::Sfx::Jump);
         if hides {

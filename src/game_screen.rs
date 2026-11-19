@@ -376,16 +376,17 @@ impl Screen for GameScreen {
         let room_h_px = ws.room().map_or(0.0, |r| r.height as f32 * ppw);
         let height_above_ground = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y;
         let rise = height_above_ground - self.camera.offset.y / self.camera.zoom;
+        let max_rise = ws.world_height as f32 * ppw - sh / self.camera.zoom;
+        let climb = if max_rise > 0.0 { (rise / max_rise).clamp(0.0, 1.0) } else { 0.0 };
         draw_backgrounds(
             &mut d,
             &ctx.textures,
             sw,
             sh,
             from_center.x,
-            rise,
+            climb,
             ws.season,
             ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
-            self.camera.zoom,
         );
         let visible = VisibleRect::from_camera(&self.camera, sw, sh);
         let cache = ws.render_cache.as_ref();

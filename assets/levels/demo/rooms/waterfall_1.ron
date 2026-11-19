@@ -238,7 +238,7 @@ Room(
             y: 1,
             w: 1,
             h: 3,
-            to_room: "meadow_last",
+            to_room: "waterfall_prelude",
             to_exit: "exit_02",
         ),
         Exit(
@@ -248,8 +248,8 @@ Room(
             y: 28,
             w: 1,
             h: 3,
-            to_room: "waterfall_2",
-            to_exit: "exit_01",
+            to_room: "",
+            to_exit: "",
         ),
         Carrot(
             id: "carrot_01",
