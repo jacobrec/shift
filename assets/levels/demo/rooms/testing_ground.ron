@@ -127,7 +127,7 @@ Room(
             y: 3,
             w: 2,
             h: 2,
-            to_room: "burrow",
+            to_room: "burrow_old",
             to_exit: "exit_01",
         ),
         Bounceshroom(
