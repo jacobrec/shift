@@ -233,6 +233,24 @@ pub fn draw_resolved(
     }
 }
 
+const FILL_TILESET: &str = "tiles/grass";
+
+pub fn draw_fill(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, visible: VisibleRect, keep_clear: &[(i32, i32, i32, i32)]) {
+    let Some(i) = AUTOTILE_SHEETS.iter().position(|s| s.id == FILL_TILESET) else { return };
+    let Some(sheet) = textures.autotile_in(FILL_TILESET, tile_season(season)) else { return };
+    let enclosed = Neighbors { up: true, up_right: true, right: true, down_right: true, down: true, down_left: true, left: true, up_left: true };
+    let probe = ResolvedTile { sheet: SheetRef::Autotile(i), src: sheet.get_tile_rect(0, 0, &enclosed), season, rotation: 0 };
+    let Some(texture) = tile_texture(textures, &probe) else { return };
+    for y in visible.y0..visible.y1 {
+        for x in visible.x0..visible.x1 {
+            if keep_clear.iter().any(|&(x0, y0, x1, y1)| x >= x0 && x < x1 && y >= y0 && y < y1) {
+                continue;
+            }
+            draw_tile_texture(d, texture, sheet.get_tile_rect(x, y, &enclosed), x as f32, y as f32, 0, Color::WHITE);
+        }
+    }
+}
+
 fn draw_rotated(d: &mut impl RaylibDraw, texture: &Texture2D, src: Rectangle, dest: Rectangle, rotation: u8, tint: Color) {
     if rotation % 4 == 0 {
         d.draw_texture_pro(texture, src, dest, Vector2::zero(), 0.0, tint);

@@ -3,9 +3,9 @@ use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, Room, Season, TileLayer, Trigger};
+use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -474,6 +474,24 @@ impl Screen for GameScreen {
         {
             let mut d2 = d.begin_mode2D(self.camera);
             let mut shader = ctx.render_state.player_shader.borrow_mut();
+            let mut keep_clear = Vec::new();
+            for v in &views {
+                let (ox, oy) = ((v.origin.x / ppw).round() as i32, (v.origin.y / ppw).round() as i32);
+                let (w, h) = (v.room.width, v.room.height);
+                keep_clear.push((ox, oy, ox + w, oy + h));
+                for e in v.room.entities.get(ws.season) {
+                    let (Entity::Exit { trigger: Trigger::Edge, .. }, Some(edge)) = (e, exit_edge(w, h, e)) else { continue };
+                    let (x, y, ew, eh) = e.rect();
+                    let (rows, cols) = ((oy + h - y - eh, oy + h - y), (ox + x, ox + x + ew));
+                    keep_clear.push(match edge {
+                        Edge::Left => (ox - 1, rows.0, ox, rows.1),
+                        Edge::Right => (ox + w, rows.0, ox + w + 1, rows.1),
+                        Edge::Top => (cols.0, oy - 1, cols.1, oy),
+                        Edge::Bottom => (cols.0, oy + h, cols.1, oy + h + 1),
+                    });
+                }
+            }
+            draw_fill(&mut d2, &ctx.textures, ws.season, VisibleRect::from_camera(&self.camera, sw, sh), &keep_clear);
             for effect in &ws.effects {
                 effect.draw(&mut d2, ppw);
             }
