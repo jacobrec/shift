@@ -157,6 +157,7 @@ impl Editor {
                     let (bname, bcol) = match behavior_of(&env.ws.overrides, &t.id) {
                         Behavior::Solid => ("Solid", Color::new(60, 60, 60, 255)),
                         Behavior::Spike => ("Spike", Color::new(190, 40, 40, 255)),
+                        Behavior::Platform => ("One-way", Color::new(60, 110, 190, 255)),
                         Behavior::None => ("--", Color::new(60, 60, 60, 255)),
                     };
                     let bcol = if midground { bcol } else { Color::new(165, 165, 165, 255) };

@@ -9,6 +9,7 @@ pub type Rect = (f32, f32, f32, f32);
 const CLOUD_HITBOX_PX: (i32, i32, i32, i32) = (4, 8, 24, 8);
 pub const CLOUD_SPRITE_OFFSET_PX: (i32, i32) = (CLOUD_HITBOX_PX.0, CLOUD_HITBOX_PX.1);
 const MIN_CLOUD_INTERVAL: f32 = 0.2;
+const PLATFORM_THICKNESS_PX: i32 = 2;
 
 struct CloudSpawner {
     id: String,
@@ -35,6 +36,7 @@ pub enum Tile {
     Air,
     Solid,
     Spike,
+    Platform,
 }
 
 pub struct Terrain {
@@ -69,6 +71,7 @@ impl Terrain {
                 let tile = match behavior_of(overrides, cell.tileset()) {
                     Behavior::Solid => Tile::Solid,
                     Behavior::Spike => Tile::Spike,
+                    Behavior::Platform => Tile::Platform,
                     Behavior::None => Tile::Air,
                 };
                 let gy = room.height - 1 - ry;
@@ -142,13 +145,27 @@ impl Terrain {
         self.hits(rect, |x, y| self.solid_terrain_at(x, y), |s| s.collidable && !s.one_way)
     }
 
-    pub fn cloud_below(&self, rect: IRect) -> bool {
+    fn platform_rects(&self, rect: IRect) -> impl Iterator<Item = IRect> + '_ {
+        rect.tile_span(1).flat_map(move |y| {
+            rect.tile_span(0)
+                .filter(move |&x| self.at(x, y) == Tile::Platform)
+                .map(move |x| IRect::new(x * PIXELS_PER_TILE, y * PIXELS_PER_TILE, PIXELS_PER_TILE, PLATFORM_THICKNESS_PX))
+        })
+    }
+
+    pub fn one_way_below(&self, rect: IRect) -> bool {
         let below = rect.shifted(1, 1);
-        self.solids.iter().any(|s| s.one_way && s.body.rect.overlaps(below) && !s.body.rect.overlaps(rect))
+        self.platform_rects(below)
+            .chain(self.solids.iter().filter(|s| s.one_way).map(|s| s.body.rect))
+            .any(|p| p.overlaps(below) && !p.overlaps(rect))
     }
 
     pub fn standable(&self, rect: IRect) -> bool {
-        self.blocked(rect.shifted(1, 1)) || self.cloud_below(rect)
+        self.blocked(rect.shifted(1, 1)) || self.one_way_below(rect)
+    }
+
+    pub fn drop_through(&self, rect: IRect) -> bool {
+        self.one_way_below(rect) && !self.blocked(rect.shifted(1, 1))
     }
 
     pub fn firm(&self, rect: IRect) -> bool {

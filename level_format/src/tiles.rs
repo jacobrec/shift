@@ -7,6 +7,7 @@ pub enum Behavior {
     #[default]
     Solid,
     Spike,
+    Platform,
     None,
 }
 

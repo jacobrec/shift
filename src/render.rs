@@ -153,7 +153,7 @@ fn connects(grid: &TileGrid, overrides: &Overrides, own_id: &str, own: Behavior,
     match own {
         Behavior::Solid => other == Behavior::Solid,
         Behavior::Spike => other == Behavior::Spike || other == Behavior::Solid,
-        Behavior::None => cell.tileset() == own_id,
+        Behavior::None | Behavior::Platform => cell.tileset() == own_id,
     }
 }
 
@@ -276,6 +276,8 @@ fn draw_rotated(d: &mut impl RaylibDraw, texture: &Texture2D, src: Rectangle, de
     }
 }
 
+const TEXEL_INSET: f32 = 0.05;
+
 fn draw_tile_texture(
     d: &mut impl RaylibDraw,
     texture: &Texture2D,
@@ -286,7 +288,8 @@ fn draw_tile_texture(
     tint: Color,
 ) {
     let ppw = pixels_per_world_unit();
-    draw_rotated(d, texture, src, Rectangle::new(wx * ppw, wy * ppw, ppw, ppw), rotation, tint);
+    let inset = Rectangle::new(src.x + TEXEL_INSET, src.y + TEXEL_INSET, src.width - 2.0 * TEXEL_INSET, src.height - 2.0 * TEXEL_INSET);
+    draw_rotated(d, texture, inset, Rectangle::new(wx * ppw, wy * ppw, ppw, ppw), rotation, tint);
 }
 
 pub fn draw_layer(

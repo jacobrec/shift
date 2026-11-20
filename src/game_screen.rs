@@ -462,6 +462,7 @@ impl Screen for GameScreen {
             for v in &views {
                 let Some(cache) = v.cache else { continue };
                 let parallax_shift = (self.camera.target - center_of(v)) * (1.0 - BACKGROUND_PARALLAX);
+                let parallax_shift = Vector2::new((parallax_shift.x * self.camera.zoom).round(), (parallax_shift.y * self.camera.zoom).round()) / self.camera.zoom;
                 in_room(&mut d2, &self.camera, sw, sh, v.origin + parallax_shift, |d2, visible| {
                     let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
                     draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);

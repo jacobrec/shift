@@ -258,7 +258,14 @@ impl Player {
             }
         }
 
-        let jump = self.try_jump(terrain, move_x, jump_pressed);
+        let jump = if jump_pressed && input_dir.y > 0.0 && self.on_ground && terrain.drop_through(self.body.rect) {
+            self.body.rect = self.body.rect.shifted(1, 1);
+            self.on_ground = false;
+            self.since_ground = Since::NEVER;
+            None
+        } else {
+            self.try_jump(terrain, move_x, jump_pressed)
+        };
         self.apply_movement(terrain);
         jump
     }
@@ -331,7 +338,7 @@ impl Player {
         let rising = self.velocity.y < 0.0;
         let falling = self.velocity.y > 0.0;
         let slip_past_corner = |rect: IRect| {
-            if falling && terrain.cloud_below(rect.shifted(1, -1)) {
+            if falling && terrain.one_way_below(rect.shifted(1, -1)) {
                 return None;
             }
             open(rect).or_else(|| {
