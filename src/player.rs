@@ -67,6 +67,7 @@ impl Since {
 pub enum Jump {
     Normal,
     Air,
+    Wall { side: i32, slippery: bool },
 }
 
 #[derive(Clone)]
@@ -312,7 +313,7 @@ impl Player {
                     self.force_dir = -wall;
                     self.force_frames = WALL_JUMP_FORCE_FRAMES;
                 }
-                jump = Some(Jump::Normal);
+                jump = Some(Jump::Wall { side: wall, slippery });
             } else if !buffered {
                 self.since_jump_try.reset();
             }

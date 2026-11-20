@@ -233,6 +233,21 @@ pub fn draw_resolved(
     }
 }
 
+pub fn tileset_color(id: &str, season: Season) -> Color {
+    match (id, season) {
+        ("tiles/grass", Season::Summer) => Color::new(99, 171, 63, 255),
+        ("tiles/grass", Season::Winter) => Color::new(245, 255, 232, 255),
+        ("tiles/dirt", _) => Color::new(125, 56, 51, 255),
+        ("tiles/ice", _) => Color::new(146, 232, 192, 255),
+        ("tiles/leaf", _) => Color::new(59, 125, 79, 255),
+        ("tiles/snow", _) => Color::new(223, 224, 232, 255),
+        ("tiles/stone", _) => Color::new(59, 32, 39, 255),
+        ("tiles/thorns", _) => Color::new(47, 87, 83, 255),
+        ("tiles/tree", _) => Color::new(171, 81, 48, 255),
+        _ => Color::new(150, 140, 130, 255),
+    }
+}
+
 const FILL_TILESET: &str = "tiles/grass";
 
 pub fn draw_fill(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, visible: VisibleRect, keep_clear: &[(i32, i32, i32, i32)]) {

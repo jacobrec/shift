@@ -1,5 +1,6 @@
 pub mod ambient;
 pub mod birds;
+pub mod burst;
 pub mod dust_puff;
 pub mod parallax;
 pub mod pollen;
@@ -12,6 +13,7 @@ pub const PIXEL: f32 = 8.0;
 
 pub use ambient::Ambient;
 pub use birds::BirdFlock;
+pub use burst::DirectionalBurst;
 pub use dust_puff::DustPuff;
 pub use parallax::{Layer, View};
 pub use pollen::Pollen;

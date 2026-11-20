@@ -30,6 +30,11 @@ const CARROT_FOLLOW_RATE: f32 = 12.0;
 const BOUNCE_SPEED: f32 = 30.0;
 const BOUNCE_VERTICAL_SPEED: f32 = 42.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
+const WALL_BURST_PARTICLES: usize = 10;
+const ICE_WALL_BURST_PARTICLES: usize = 4;
+const WALL_BURST_SPREAD: f32 = 0.5;
+const WALL_BURST_REACH: f32 = 1.5;
+const WALL_BURST_LIFETIME: f32 = 0.3;
 const BOUNCE_ANIM_TIME: f32 = 0.3;
 const BOUNCE_FRAMES: usize = 4;
 const HIDE_ANIM_TIME: f32 = 0.4;
@@ -621,6 +626,10 @@ impl WorldState {
             self.step_sound_timer = 0.0;
         }
 
+        if let Some(Jump::Wall { side, slippery }) = jump {
+            self.spawn_wall_burst(side, slippery);
+        }
+
         if jump == Some(Jump::Air) {
             let p = &self.player;
             let feet = p.center() + Vector2::new(0.0, p.size().y / 2.0);
@@ -717,6 +726,26 @@ impl WorldState {
         let Some(t) = self.hideshroom_timers.get(&self.hideshroom_key(id)) else { return 0.0 };
         let fold = if *t < HIDE_ANIM_TIME + HIDE_TIME { *t } else { 2.0 * HIDE_ANIM_TIME + HIDE_TIME - t };
         (fold / HIDE_ANIM_TIME).min(1.0)
+    }
+
+    fn spawn_wall_burst(&mut self, side: i32, slippery: bool) {
+        let Some(room) = self.room() else { return };
+        let (p, size) = (self.player.position(), self.player.size());
+        let grid = room.layer(level_format::TileLayer::Midground).get(self.season);
+        let edge = (p.x + if side > 0 { size.x } else { 0.0 }).floor() as i32;
+        let rows = p.y.floor() as i32..=(p.y + size.y).floor() as i32;
+        let wall_at = |column: i32| -> Vec<_> {
+            rows.clone().filter_map(|row| Some((row, grid.get(column, room.height - 1 - row)?.tileset()))).collect()
+        };
+        let Some((column, touching)) = (0..=3).map(|k| edge + side * k).map(|c| (c, wall_at(c))).find(|(_, t)| !t.is_empty()) else { return };
+        let (first, tileset) = touching[0];
+        let last = touching[touching.len() - 1].0;
+        let top = (first as f32).max(p.y);
+        let bottom = ((last + 1) as f32).min(p.y + size.y);
+        let contact = Vector2::new(if side > 0 { column } else { column + 1 } as f32, (top + bottom) / 2.0);
+        let color = crate::render::tileset_color(tileset, self.season);
+        let count = if slippery { ICE_WALL_BURST_PARTICLES } else { WALL_BURST_PARTICLES };
+        self.spawn_effect(crate::effects::DirectionalBurst::new(contact, Vector2::new(-side as f32, 0.0), color, count, WALL_BURST_SPREAD, WALL_BURST_REACH, WALL_BURST_LIFETIME));
     }
 
     fn touch_bounceshrooms(&mut self, pr: (f32, f32, f32, f32)) {
