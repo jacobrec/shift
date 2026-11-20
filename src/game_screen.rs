@@ -3,9 +3,9 @@ use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
-use level_format::{Entity, Season, TileLayer, Trigger};
+use level_format::{Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
@@ -201,6 +201,18 @@ pub struct GameScreen {
     screen_width: f32,
     screen_height: f32,
     ambient: crate::effects::Ambient,
+    pan_from: Option<Vector2>,
+    pan_offset: Vector2,
+    origin: Vector2,
+    room_id: String,
+}
+
+struct RoomView<'a> {
+    id: &'a str,
+    room: &'a Room,
+    cache: Option<&'a RoomRenderCache>,
+    origin: Vector2,
+    current: bool,
 }
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
@@ -209,8 +221,8 @@ fn player_center_px(ctx: &GameContext) -> (f32, f32) {
     (position.x * pixels_per_world_unit(), position.y * pixels_per_world_unit())
 }
 
-fn clamp_to_room(camera: &Camera2D, ctx: &GameContext, target: Vector2) -> Vector2 {
-    let Some(room) = ctx.world_state.room() else { return target };
+fn clamp_to_room(camera: &Camera2D, room: Option<&Room>, target: Vector2) -> Vector2 {
+    let Some(room) = room else { return target };
     let ppw = pixels_per_world_unit();
     let clamp_axis = |v: f32, room_px: f32, half_view: f32| {
         if room_px <= half_view * 2.0 {
@@ -237,27 +249,48 @@ impl GameScreen {
             },
             camera_velocity: Vector2::zero(),
             ambient: crate::effects::Ambient::new(),
+            pan_from: None,
+            pan_offset: Vector2::zero(),
+            origin: Vector2::zero(),
+            room_id: ctx.world_state.room_id.clone(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
     }
 }
 
-fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
+fn in_room<F: FnOnce(&mut RaylibMode2D<RaylibDrawHandle>, VisibleRect)>(
+    d: &mut RaylibMode2D<RaylibDrawHandle>,
+    camera: &Camera2D,
+    sw: f32,
+    sh: f32,
+    origin: Vector2,
+    draw: F,
+) {
+    let mut shifted = *camera;
+    shifted.target -= origin;
+    let visible = VisibleRect::from_camera(&shifted, sw, sh);
+    unsafe { raylib::ffi::rlPushMatrix() };
+    unsafe { raylib::ffi::rlTranslatef(origin.x, origin.y, 0.0) };
+    draw(d, visible);
+    unsafe { raylib::ffi::rlPopMatrix() };
+}
+
+fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView) {
     let ppw = pixels_per_world_unit();
     let ws = &ctx.world_state;
-    let Some(room) = ws.room() else { return };
-    for e in ws.entities() {
+    let room = view.room;
+    for e in room.entities.get(ws.season) {
         let (x, y, w, h) = e.rect();
         let (px, py) = (x as f32 * ppw, (room.height - y - h) as f32 * ppw);
         let (pw, ph) = (w as f32 * ppw, h as f32 * ppw);
         match e {
             Entity::Carrot { id, .. } => {
-                if !ws.carrot_taken(&ws.room_id, id) {
+                if !ws.carrot_taken(view.id, id) {
                     draw_carrot_on_tile(d, &ctx.textures, px, py, pw, 255);
                 }
             }
-            Entity::Jumpshroom { id, .. } if !ws.jumpshroom_taken(id) => draw_jumpshroom_px(d, &ctx.textures, px, py, pw, 255),
+            Entity::Jumpshroom { id, .. } if !ws.jumpshroom_taken(view.id, id) => draw_jumpshroom_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
@@ -266,10 +299,10 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext) {
                 draw_iceshroom_px(d, &ctx.textures, *rotation, px, py, pw, ph, 255);
             }
             Entity::Bounceshroom { id, rotation, .. } => {
-                draw_bounceshroom_px(d, &ctx.textures, ws.bounceshroom_frame(id), *rotation, px, py, pw, ph, 255);
+                draw_bounceshroom_px(d, &ctx.textures, if view.current { ws.bounceshroom_frame(id) } else { 0 }, *rotation, px, py, pw, ph, 255);
             }
             Entity::Hideshroom { id, rotation, .. } => {
-                draw_hideshroom_px(d, &ctx.textures, ws.hideshroom_progress(id), *rotation, px, py, pw, ph, 255);
+                draw_hideshroom_px(d, &ctx.textures, if view.current { ws.hideshroom_progress(id) } else { 0.0 }, *rotation, px, py, pw, ph, 255);
             }
             _ => {}
         }
@@ -296,11 +329,11 @@ fn draw_clouds(d: &mut impl RaylibDraw, ctx: &GameContext) {
     }
 }
 
-fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext) {
+fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView) {
     let ws = &ctx.world_state;
-    let Some(room) = ws.room() else { return };
+    let room = view.room;
     let ppw = pixels_per_world_unit();
-    for e in ws.entities() {
+    for e in room.entities.get(ws.season) {
         let Entity::Decoration { image, x, y, w, h, .. } = e else { continue };
         let (px, py) = (*x as f32 * ppw, (room.height - y - h) as f32 * ppw);
         draw_decoration_px(d, &ctx.textures, image, ws.season, px, py, *w as f32 * ppw, *h as f32 * ppw, 255);
@@ -347,8 +380,25 @@ impl Screen for GameScreen {
         ctx.world_state.sfx.drain(..).for_each(|s| ctx.sfx.play(s));
         self.ambient.update(dt, ctx.world_state.season);
 
+        let ppw = pixels_per_world_unit();
+        if let Some(pan) = ctx.world_state.pan() {
+            let from = *self.pan_from.get_or_insert(self.camera.target);
+            let end = clamp_to_room(&self.camera, Some(pan.room), (pan.player_end - pan.offset) * ppw) + pan.offset * ppw;
+            self.pan_offset = pan.offset * ppw;
+            self.camera.target = from + (end - from) * pan.eased();
+            return ScreenCommand::None;
+        }
+        if self.pan_from.take().is_some() {
+            self.origin += self.pan_offset;
+        } else if self.room_id != ctx.world_state.room_id {
+            self.origin = Vector2::zero();
+        }
+        if self.room_id != ctx.world_state.room_id {
+            self.room_id.clone_from(&ctx.world_state.room_id);
+        }
+
         let (px, py) = player_center_px(ctx);
-        let wanted = clamp_to_room(&self.camera, ctx, Vector2::new(px, py));
+        let wanted = clamp_to_room(&self.camera, ctx.world_state.room(), Vector2::new(px, py));
         let (tx, ty) = (wanted.x, wanted.y);
         if ctx.world_state.camera_snap {
             ctx.world_state.camera_snap = false;
@@ -356,7 +406,7 @@ impl Screen for GameScreen {
             self.camera_velocity = Vector2::zero();
         }
         smooth_camera_to_target(&mut self.camera, &mut self.camera_velocity, tx, ty, dt, 0.12);
-        self.camera.target = clamp_to_room(&self.camera, ctx, self.camera.target);
+        self.camera.target = clamp_to_room(&self.camera, ctx.world_state.room(), self.camera.target);
 
         ScreenCommand::None
     }
@@ -369,9 +419,20 @@ impl Screen for GameScreen {
 
         let ws = &ctx.world_state;
         let ppw = pixels_per_world_unit();
-        let room_center = ws
-            .room()
-            .map_or(Vector2::zero(), |r| Vector2::new(r.width as f32 * ppw / 2.0, r.height as f32 * ppw / 2.0));
+        let pan = ws.pan();
+        let mut views = Vec::new();
+        if let Some(room) = ws.room() {
+            views.push(RoomView { id: &ws.room_id, room, cache: ws.render_cache.as_ref(), origin: Vector2::zero(), current: true });
+        }
+        if let Some(p) = &pan {
+            views.push(RoomView { id: p.room_id, room: p.room, cache: ws.pan_cache.as_ref(), origin: p.offset * ppw, current: false });
+        }
+        let center_of = |v: &RoomView| v.origin + Vector2::new(v.room.width as f32, v.room.height as f32) * ppw / 2.0;
+        let room_center = match (views.first(), views.get(1), &pan) {
+            (Some(a), Some(b), Some(p)) => center_of(a) + (center_of(b) - center_of(a)) * p.eased(),
+            (Some(a), ..) => center_of(a),
+            _ => Vector2::zero(),
+        };
         let from_center = self.camera.target - room_center;
         let room_h_px = ws.room().map_or(0.0, |r| r.height as f32 * ppw);
         let height_above_ground = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y;
@@ -388,39 +449,23 @@ impl Screen for GameScreen {
             ws.season,
             ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
         );
-        let visible = VisibleRect::from_camera(&self.camera, sw, sh);
-        let cache = ws.render_cache.as_ref();
-        let layer = |d2: &mut RaylibMode2D<RaylibDrawHandle>, l: TileLayer| {
-            if let Some(cache) = cache {
-                draw_layer(d2, cache, &ctx.textures, l, visible, Color::WHITE);
-            }
-        };
         let view = View {
             screen: Vector2::new(sw, sh),
-            camera_target: self.camera.target,
+            camera_target: self.camera.target + self.origin,
             zoom: self.camera.zoom,
             pixel_scale: ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
         };
 
         {
             let mut d2 = d.begin_mode2D(self.camera);
-            if let Some(cache) = cache {
-                let off = from_center * (1.0 - BACKGROUND_PARALLAX);
-                let mut bg_cam = self.camera;
-                bg_cam.target -= off;
-                let bg_visible = VisibleRect::from_camera(&bg_cam, sw, sh);
-                let mut bg_shader = ctx.render_state.background_shader.borrow_mut();
-                unsafe {
-                    raylib::ffi::rlPushMatrix();
-                    raylib::ffi::rlTranslatef(off.x, off.y, 0.0);
-                }
-                {
+            let mut bg_shader = ctx.render_state.background_shader.borrow_mut();
+            for v in &views {
+                let Some(cache) = v.cache else { continue };
+                let parallax_shift = (self.camera.target - center_of(v)) * (1.0 - BACKGROUND_PARALLAX);
+                in_room(&mut d2, &self.camera, sw, sh, v.origin + parallax_shift, |d2, visible| {
                     let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
-                    draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, bg_visible, Color::WHITE);
-                }
-                unsafe {
-                    raylib::ffi::rlPopMatrix();
-                }
+                    draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);
+                });
             }
         }
 
@@ -432,11 +477,18 @@ impl Screen for GameScreen {
             for effect in &ws.effects {
                 effect.draw(&mut d2, ppw);
             }
-            draw_entities(&mut d2, ctx);
-            draw_clouds(&mut d2, ctx);
-            layer(&mut d2, TileLayer::Midground);
-            layer(&mut d2, TileLayer::Decoration);
-            draw_decorations(&mut d2, ctx);
+            for v in &views {
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
+                    draw_entities(d2, ctx, v);
+                    if v.current {
+                        draw_clouds(d2, ctx);
+                    }
+                    let Some(cache) = v.cache else { return };
+                    draw_layer(d2, cache, &ctx.textures, TileLayer::Midground, visible, Color::WHITE);
+                    draw_layer(d2, cache, &ctx.textures, TileLayer::Decoration, visible, Color::WHITE);
+                    draw_decorations(d2, ctx, v);
+                });
+            }
             for (i, c) in ws.following_carrots.iter().enumerate() {
                 let bob = (ctx.world_state.player.time * 6.0 + i as f32 * 1.7).sin() * 0.12;
                 let (px, py) = ((c.pos.x - 0.5) * ppw, (c.pos.y - 0.5 + bob) * ppw);
@@ -445,16 +497,26 @@ impl Screen for GameScreen {
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
             }
+            let player_at = ws.player.render_position(ws.alpha());
+            let player_at = match &pan {
+                Some(p) => player_at + (p.player_end - player_at) * p.eased(),
+                None => player_at,
+            };
             render_player(
                 &mut d2,
                 &ws.player,
-                ws.player.render_position(ws.alpha()),
+                player_at,
                 &ctx.textures,
                 &mut shader,
                 &ctx.render_state.shader_locs,
                 ctx.debug_enabled,
             );
-            layer(&mut d2, TileLayer::Foreground);
+            for v in &views {
+                let Some(cache) = v.cache else { continue };
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
+                    draw_layer(d2, cache, &ctx.textures, TileLayer::Foreground, visible, Color::WHITE);
+                });
+            }
         }
 
         self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);

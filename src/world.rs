@@ -16,6 +16,7 @@ pub const DEFAULT_LEVEL_DIR: &str = "assets/levels/demo";
 
 const FADE_OUT_TIME: f32 = 0.15;
 const FADE_IN_TIME: f32 = 0.3;
+const PAN_TIME: f32 = 0.6;
 const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const MAX_FRAME_TIME: f32 = 0.25;
@@ -117,13 +118,28 @@ struct PendingArrival {
     check_x: f32,
     check_y: f32,
     arrive_edge: Option<Edge>,
+    pan: Option<Vector2>,
 }
 
 #[derive(Debug, Clone)]
 enum Transition {
     None,
-    FadeOut { t: f32, pending: PendingArrival },
+    Leaving { t: f32, pending: PendingArrival },
     Arriving { t: f32, edge: Option<Edge>, start: Vector2 },
+}
+
+pub struct Pan<'a> {
+    pub progress: f32,
+    pub offset: Vector2,
+    pub room: &'a Room,
+    pub room_id: &'a str,
+    pub player_end: Vector2,
+}
+
+impl Pan<'_> {
+    pub fn eased(&self) -> f32 {
+        self.progress * self.progress * (3.0 - 2.0 * self.progress)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -152,6 +168,7 @@ pub struct WorldState {
     jumpshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     pub render_cache: Option<RoomRenderCache>,
+    pub pan_cache: Option<RoomRenderCache>,
     pub render_dirty: bool,
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
@@ -244,6 +261,7 @@ impl WorldState {
             has_double_jump: false,
             jumpshroom_timers: std::collections::BTreeMap::new(),
             render_cache: None,
+            pan_cache: None,
             render_dirty: true,
             camera_snap: true,
             room_banner: None,
@@ -289,8 +307,8 @@ impl WorldState {
         self.collected_carrots.contains(&(room.to_owned(), id.to_owned()))
     }
 
-    pub fn jumpshroom_taken(&self, id: &str) -> bool {
-        self.jumpshroom_timers.contains_key(&(self.room_id.clone(), id.to_owned()))
+    pub fn jumpshroom_taken(&self, room: &str, id: &str) -> bool {
+        self.jumpshroom_timers.contains_key(&(room.to_owned(), id.to_owned()))
     }
 
     pub fn carrot_taken(&self, room: &str, id: &str) -> bool {
@@ -350,7 +368,9 @@ impl WorldState {
     pub fn fade_alpha(&self) -> f32 {
         match &self.transition {
             Transition::None => 0.0,
-            Transition::FadeOut { t, .. } => (t / FADE_OUT_TIME).clamp(0.0, 1.0),
+            Transition::Leaving { pending, .. } if pending.pan.is_some() => 0.0,
+            Transition::Leaving { t, .. } => (t / FADE_OUT_TIME).clamp(0.0, 1.0),
+            Transition::Arriving { edge: Some(_), .. } => 0.0,
             Transition::Arriving { t, .. } => (1.0 - t / FADE_IN_TIME).clamp(0.0, 1.0),
         }
     }
@@ -408,7 +428,20 @@ impl WorldState {
         self.set_season(self.season.other());
     }
 
+    pub fn pan(&self) -> Option<Pan<'_>> {
+        let Transition::Leaving { t, pending } = &self.transition else { return None };
+        let offset = pending.pan?;
+        let room = self.level.rooms.get(&pending.room)?;
+        let end = Vector2::new(pending.x, room.height as f32 - pending.y - 2.0) + offset;
+        Some(Pan { progress: (t / PAN_TIME).clamp(0.0, 1.0), offset, room, room_id: &pending.room, player_end: end })
+    }
+
     pub fn ensure_render_cache(&mut self, textures: &TextureManager) {
+        if self.pan_cache.is_none() {
+            if let Some(Pan { room, .. }) = self.pan() {
+                self.pan_cache = Some(RoomRenderCache::build(room, self.season, textures, &self.overrides));
+            }
+        }
         if !self.render_dirty && self.render_cache.is_some() {
             return;
         }
@@ -537,10 +570,10 @@ impl WorldState {
             }
         }
 
-        if let Transition::FadeOut { t, .. } = &mut self.transition {
+        if let Transition::Leaving { t, pending } = &mut self.transition {
             *t += dt;
-            if *t >= FADE_OUT_TIME {
-                self.finish_fade_out();
+            if *t >= if pending.pan.is_some() { PAN_TIME } else { FADE_OUT_TIME } {
+                self.finish_leaving();
             }
             return;
         }
@@ -650,7 +683,7 @@ impl WorldState {
                 Entity::Bowtie { .. } if !self.has_bowtie => {
                     got_bowtie = true;
                 }
-                Entity::Jumpshroom { id, .. } if !self.jumpshroom_taken(id) => {
+                Entity::Jumpshroom { id, .. } if !self.jumpshroom_taken(&self.room_id, id) => {
                     shrooms.push((room.clone(), id.clone()));
                 }
                 _ => {}
@@ -802,6 +835,7 @@ impl WorldState {
             check_x: ax as f32,
             check_y: ay as f32,
             arrive_edge: None,
+            pan: None,
         };
 
         if *trigger == Trigger::Edge && target_trigger == Trigger::Edge {
@@ -834,19 +868,36 @@ impl WorldState {
                 pending.check_x = cx;
                 pending.check_y = cy;
                 pending.arrive_edge = Some(dst_edge);
+                if let Some(room) = self.room() {
+                    let (rw, rh) = (room.width, room.height);
+                    let (sx, sy) = exit.pos();
+                    let shift_y = (rh - (sy - ty) - th) as f32;
+                    let shift_x = (sx - tx) as f32;
+                    pending.pan = Some(match src_edge {
+                        Edge::Left => Vector2::new(-(tw as f32), shift_y),
+                        Edge::Right => Vector2::new(rw as f32, shift_y),
+                        Edge::Top => Vector2::new(shift_x, -(th as f32)),
+                        Edge::Bottom => Vector2::new(shift_x, rh as f32),
+                    });
+                }
             }
         }
 
-        self.transition = Transition::FadeOut { t: 0.0, pending };
+        self.pan_cache = None;
+        self.transition = Transition::Leaving { t: 0.0, pending };
     }
 
-    fn finish_fade_out(&mut self) {
-        let Transition::FadeOut { pending, .. } = std::mem::replace(&mut self.transition, Transition::None)
+    fn finish_leaving(&mut self) {
+        let Transition::Leaving { pending, .. } = std::mem::replace(&mut self.transition, Transition::None)
         else {
             return;
         };
         if !self.enter_room(&pending.room, pending.x, pending.y) {
             return;
+        }
+        if let Some(cache) = self.pan_cache.take() {
+            self.render_cache = Some(cache);
+            self.render_dirty = false;
         }
         self.set_checkpoint(pending.check_x, pending.check_y);
         let start = self.player.position();
