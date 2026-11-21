@@ -239,13 +239,10 @@ Room(
             w: 1,
             h: 1,
         ),
-        Decoration(
-            id: "decoration_11",
-            image: "tiles/decorations/armchair",
+        Chair(
+            id: "chair_01",
             x: 3,
             y: 9,
-            w: 3,
-            h: 3,
         ),
         Decoration(
             id: "decoration_12",

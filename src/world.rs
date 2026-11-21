@@ -304,6 +304,13 @@ impl WorldState {
         self.ground_offsets.get(&self.room_id).copied().unwrap_or(0)
     }
 
+    pub fn chair_occupied(&self, e: &Entity) -> bool {
+        let (Entity::Chair { x, y, .. }, Some(room)) = (e, self.room()) else { return false };
+        let seat = crate::terrain::chair_platform(room.height, *x, *y);
+        let body = self.player.rect();
+        self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
+    }
+
     pub fn entities(&self) -> &[Entity] {
         self.room().map_or(&[], |r| r.entities.get(self.season).as_slice())
     }

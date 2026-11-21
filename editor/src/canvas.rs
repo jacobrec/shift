@@ -5,7 +5,7 @@ use super::*;
 use game::pixels_per_world_unit;
 use super::tile_ops::{self, TileBox};
 use game::render::{draw_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_door_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
-use level_format::{arrival_rect, direction_vector, CLOUD_TILES, Cell, Entity, Room, TileLayer, Trigger};
+use level_format::{arrival_rect, direction_vector, CHAIR_IMAGE, CHAIR_TILES, CLOUD_TILES, Cell, Entity, Room, TileLayer, Trigger};
 
 pub const ZOOMS: [f32; 6] = [8.0, 16.0, 24.0, 32.0, 48.0, 64.0];
 
@@ -704,12 +704,13 @@ impl Editor {
             EntityKind::Decoration => self.decoration_cells(env),
             EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
             EntityKind::Cloud => CLOUD_TILES,
+            EntityKind::Chair => CHAIR_TILES,
             _ => (w, h),
         };
         let image = self.decoration_image.clone();
         let mut new_id = String::new();
         if let Some(room) = env.ws.level.rooms.get_mut(&room_id) {
-            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind.is_shroom() || kind == EntityKind::Cloud;
+            let sized = kind.is_exit() || kind == EntityKind::Decoration || kind.is_shroom() || kind == EntityKind::Cloud || kind == EntityKind::Chair;
             let (cx, cy) = ops::clamp_pos(room, x, y, if sized { w } else { 1 }, if sized { h } else { 1 });
             let e = ops::new_entity(room, kind, &image, self.entity_rotation, cx, cy, w, h);
             new_id = e.id().to_owned();
@@ -946,6 +947,10 @@ impl Editor {
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
                 }
                 Entity::Cloud { direction, .. } => draw_cloud_marker(d, env.textures, r, *direction, a),
+                Entity::Chair { .. } => {
+                    game::render::draw_decoration_px(d, env.textures, CHAIR_IMAGE, self.season, r.x, r.y, r.width, r.height, a);
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(60, 110, 190, 255), a));
+                }
                 Entity::Hideshroom { rotation, .. } => {
                     game::render::draw_hideshroom_px(d, env.textures, 0.0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
@@ -1197,6 +1202,7 @@ impl Editor {
                     let (w, h) = match kind {
                         EntityKind::Spawn | EntityKind::Bounceshroom | EntityKind::Hideshroom => (2, 2),
                         EntityKind::Cloud => CLOUD_TILES,
+                        EntityKind::Chair => CHAIR_TILES,
                         EntityKind::Decoration => self.decoration_cells(env),
                         _ => (1, 1),
                     };
@@ -1214,6 +1220,7 @@ impl Editor {
                         EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
                         EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, self.entity_rotation, r.x, r.y, r.width, r.height, 170),
                         EntityKind::Cloud => draw_cloud_marker(d, env.textures, r, self.entity_rotation, 170),
+                        EntityKind::Chair => game::render::draw_decoration_px(d, env.textures, CHAIR_IMAGE, self.season, r.x, r.y, r.width, r.height, 170),
                         _ => {}
                     }
                 } else {

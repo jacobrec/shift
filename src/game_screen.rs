@@ -2,7 +2,7 @@ use crate::player::Player;
 use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
-use level_format::CLOUD_TILES;
+use level_format::{CHAIR_IMAGE, CLOUD_TILES};
 use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
@@ -276,11 +276,14 @@ fn in_room<F: FnOnce(&mut RaylibMode2D<RaylibDrawHandle>, VisibleRect)>(
     unsafe { raylib::ffi::rlPopMatrix() };
 }
 
-fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView) {
+fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, front: bool) {
     let ppw = pixels_per_world_unit();
     let ws = &ctx.world_state;
     let room = view.room;
     for e in room.entities.get(ws.season) {
+        if (view.current && ws.chair_occupied(e)) != front {
+            continue;
+        }
         let (x, y, w, h) = e.rect();
         let (px, py) = (x as f32 * ppw, (room.height - y - h) as f32 * ppw);
         let (pw, ph) = (w as f32 * ppw, h as f32 * ppw);
@@ -291,6 +294,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView) {
                 }
             }
             Entity::Jumpshroom { id, .. } if !ws.jumpshroom_taken(view.id, id) => draw_jumpshroom_px(d, &ctx.textures, px, py, pw, 255),
+            Entity::Chair { .. } => draw_decoration_px(d, &ctx.textures, CHAIR_IMAGE, ws.season, px, py, pw, ph, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
@@ -498,7 +502,7 @@ impl Screen for GameScreen {
             }
             for v in &views {
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
-                    draw_entities(d2, ctx, v);
+                    draw_entities(d2, ctx, v, false);
                     if v.current {
                         draw_clouds(d2, ctx);
                     }
@@ -530,6 +534,9 @@ impl Screen for GameScreen {
                 &ctx.render_state.shader_locs,
                 ctx.debug_enabled,
             );
+            for v in &views {
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_entities(d2, ctx, v, true));
+            }
             for v in &views {
                 let Some(cache) = v.cache else { continue };
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {

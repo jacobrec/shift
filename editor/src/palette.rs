@@ -372,6 +372,7 @@ impl Editor {
                     d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), ir, Vector2::zero(), 0.0, Color::WHITE);
                 }
                 EntityKind::Cloud => game::render::draw_cloud_px(d, env.textures, ir.x, ir.y + ir.height / 4.0, ir.width, ir.height / 2.0, 255),
+                EntityKind::Chair => game::render::draw_decoration_px(d, env.textures, level_format::CHAIR_IMAGE, self.season, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, 0, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, 0, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Decoration => {

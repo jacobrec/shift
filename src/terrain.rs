@@ -1,10 +1,21 @@
 use crate::physics::{IRect, Solid, PIXELS_PER_TILE, STEP};
 use crate::player::Player;
-use level_format::{behavior_of, direction_vector, CLOUD_TILES, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
+use level_format::{behavior_of, direction_vector, CHAIR_TILES, CLOUD_TILES, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
 
 pub const BOUNCE_TOP_GAP: f32 = 0.375;
 const ICE_TOP_GAP: f32 = 0.625;
 pub type Rect = (f32, f32, f32, f32);
+
+const CHAIR_HALF_PX: i32 = CHAIR_TILES.0 * PIXELS_PER_TILE / 2;
+
+pub fn chair_platform(room_height: i32, x: i32, y: i32) -> IRect {
+    IRect::new(x * PIXELS_PER_TILE + CHAIR_HALF_PX, (room_height - y - 1) * PIXELS_PER_TILE, CHAIR_HALF_PX, PLATFORM_THICKNESS_PX)
+}
+
+pub fn chair_backrest(room_height: i32, x: i32, y: i32) -> IRect {
+    let seat = chair_platform(room_height, x, y);
+    IRect::new((x - 1) * PIXELS_PER_TILE, seat.pos[1] - (CHAIR_TILES.1 - 1) * PIXELS_PER_TILE, CHAIR_HALF_PX, (CHAIR_TILES.1 - 1) * PIXELS_PER_TILE)
+}
 
 const CLOUD_HITBOX_PX: (i32, i32, i32, i32) = (4, 8, 24, 8);
 pub const CLOUD_SPRITE_OFFSET_PX: (i32, i32) = (CLOUD_HITBOX_PX.0, CLOUD_HITBOX_PX.1);
@@ -45,6 +56,8 @@ pub struct Terrain {
     tiles: Vec<Tile>,
     slippery: Vec<bool>,
     soft: Vec<bool>,
+    platforms: Vec<IRect>,
+    backrests: Vec<IRect>,
     pub solids: Vec<Solid>,
     spawners: Vec<CloudSpawner>,
 }
@@ -57,6 +70,8 @@ impl Terrain {
             tiles: vec![Tile::Air; (width.max(0) * height.max(0)) as usize],
             slippery: vec![false; (width.max(0) * height.max(0)) as usize],
             soft: vec![false; (width.max(0) * height.max(0)) as usize],
+            platforms: Vec::new(),
+            backrests: Vec::new(),
             solids: Vec::new(),
             spawners: Vec::new(),
         }
@@ -80,6 +95,24 @@ impl Terrain {
                 terrain.soft[(gy * room.width + rx) as usize] = is_soft(overrides, cell.tileset());
             }
         }
+        terrain.platforms = room
+            .entities
+            .get(season)
+            .iter()
+            .filter_map(|e| match e {
+                Entity::Chair { x, y, .. } => Some(chair_platform(room.height, *x, *y)),
+                _ => None,
+            })
+            .collect();
+        terrain.backrests = room
+            .entities
+            .get(season)
+            .iter()
+            .filter_map(|e| match e {
+                Entity::Chair { x, y, .. } => Some(chair_backrest(room.height, *x, *y)),
+                _ => None,
+            })
+            .collect();
         terrain.spawners = room
             .entities
             .get(season)
@@ -143,6 +176,7 @@ impl Terrain {
 
     pub fn blocked(&self, rect: IRect) -> bool {
         self.hits(rect, |x, y| self.solid_terrain_at(x, y), |s| s.collidable && !s.one_way)
+            || self.backrests.iter().any(|b| b.overlaps(rect) && rect.pos[0] == b.pos[0] + b.size[0] - 1 && rect.pos[1] + rect.size[1] == b.pos[1] + b.size[1])
     }
 
     fn platform_rects(&self, rect: IRect) -> impl Iterator<Item = IRect> + '_ {
@@ -157,6 +191,7 @@ impl Terrain {
         let below = rect.shifted(1, 1);
         self.platform_rects(below)
             .chain(self.solids.iter().filter(|s| s.one_way).map(|s| s.body.rect))
+            .chain(self.platforms.iter().copied().filter(|_| !self.backrests.iter().any(|b| b.overlaps(rect))))
             .any(|p| p.overlaps(below) && !p.overlaps(rect))
     }
 
