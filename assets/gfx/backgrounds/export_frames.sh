@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SOURCE_DIR="$SCRIPT_DIR/aseprite"
+OUT_DIR="${1:-$SCRIPT_DIR}"
+
+find_aseprite() {
+    if [[ -n "${ASEPRITE:-}" ]]; then
+        echo "$ASEPRITE"
+    elif command -v aseprite >/dev/null 2>&1; then
+        command -v aseprite
+    elif [[ -x "/Applications/Aseprite.app/Contents/MacOS/aseprite" ]]; then
+        echo "/Applications/Aseprite.app/Contents/MacOS/aseprite"
+    else
+        echo "aseprite not found. Install it or set ASEPRITE=/path/to/aseprite" >&2
+        return 1
+    fi
+}
+
+outputs() {
+    find "$OUT_DIR" -maxdepth 1 \( -name "$1.png" \) "${@:2}"
+}
+
+ASE="$(find_aseprite)"
+mkdir -p "$OUT_DIR"
+
+shopt -s nullglob
+files=("$SOURCE_DIR"/*.aseprite)
+if [[ ${#files[@]} -eq 0 ]]; then
+    echo "No .aseprite files in $SOURCE_DIR" >&2
+    exit 1
+fi
+
+for file in "${files[@]}"; do
+    name="$(basename "$file" .aseprite)"
+    if [[ -n "$(outputs "$name")" && -z "$(outputs "$name" ! -newer "$file")" ]]; then
+        echo "$name: up to date"
+        continue
+    fi
+    outputs "$name" -delete
+    "$ASE" -b "$file" --split-layers --save-as "$OUT_DIR/${name}_l{layer}.png" >/dev/null
+    count=$(outputs "$name" | wc -l | tr -d ' ')
+    [[ $count -eq 1 ]] && mv "$OUT_DIR/${name}_l0.png" "$OUT_DIR/$name.png"
+    echo "$name: exported $count layer(s)"
+done

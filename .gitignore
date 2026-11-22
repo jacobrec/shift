@@ -18,5 +18,4 @@ waves-web.tar.gz
 
 # Generated sprites (exported from aseprite)
 assets/gfx/**/*.png
-!assets/gfx/backgrounds/**
 !assets/gfx/fallback.png
