@@ -318,5 +318,13 @@ Room(
             w: 1,
             h: 2,
         ),
+        Decoration(
+            id: "decoration_02",
+            image: "tiles/decorations/exhaust_duct_top",
+            x: 23,
+            y: 8,
+            w: 1,
+            h: 1,
+        ),
     ]),
 )
