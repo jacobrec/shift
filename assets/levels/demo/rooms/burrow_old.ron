@@ -175,13 +175,10 @@ Room(
             w: 4,
             h: 4,
         ),
-        Decoration(
-            id: "decoration_03",
-            image: "tiles/decorations/tv_off",
+        Tv(
+            id: "tv_01",
             x: 8,
             y: 10,
-            w: 3,
-            h: 3,
         ),
         Decoration(
             id: "decoration_04",

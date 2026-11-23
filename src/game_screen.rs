@@ -2,8 +2,8 @@ use crate::player::Player;
 use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
-use level_format::{CHAIR_IMAGE, CLOUD_TILES};
-use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use level_format::CLOUD_TILES;
+use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -294,7 +294,8 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
                 }
             }
             Entity::Jumpshroom { id, .. } if !ws.jumpshroom_taken(view.id, id) => draw_jumpshroom_px(d, &ctx.textures, px, py, pw, 255),
-            Entity::Chair { .. } => draw_decoration_px(d, &ctx.textures, CHAIR_IMAGE, ws.season, px, py, pw, ph, 255),
+            Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
+            Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
@@ -554,6 +555,14 @@ impl Screen for GameScreen {
 
         if ws.run_started {
             draw_hud(&mut d, &ctx.textures, ws, sw as i32);
+        }
+
+        if let Some((_, on)) = ws.tv_prompt() {
+            let prompt = if on { "Press Space to turn off the TV" } else { "Press Space to turn on the TV" };
+            let x = (sw as i32 - d.measure_text(prompt, 32)) / 2;
+            let y = sh as i32 - 80;
+            d.draw_text(prompt, x + 2, y + 2, 32, Color::new(0, 0, 0, 120));
+            d.draw_text(prompt, x, y, 32, Color::WHITE);
         }
 
         if let Some((name, alpha)) = ws.room_banner() {

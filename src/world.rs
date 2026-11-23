@@ -165,6 +165,7 @@ pub struct WorldState {
     pub season: Season,
     pub checkpoint: Checkpoint,
     pub collected_carrots: BTreeSet<(String, String)>,
+    tvs_on: BTreeSet<(String, String)>,
     pub deaths: u32,
     pub play_time: f32,
     pub run_started: bool,
@@ -259,6 +260,7 @@ impl WorldState {
             season,
             checkpoint: Checkpoint { room: room_id.clone(), x, y, season },
             collected_carrots: BTreeSet::new(),
+            tvs_on: BTreeSet::new(),
             deaths: 0,
             play_time: 0.0,
             run_started: false,
@@ -309,6 +311,24 @@ impl WorldState {
         let seat = crate::terrain::chair_platform(room.height, *x, *y);
         let body = self.player.rect();
         self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
+    }
+
+    pub fn tv_on(&self, room: &str, id: &str) -> bool {
+        self.tvs_on.contains(&(room.to_owned(), id.to_owned()))
+    }
+
+    pub fn tv_prompt(&self) -> Option<(&str, bool)> {
+        if self.in_transition() {
+            return None;
+        }
+        let p = self.player.tile_rect();
+        self.entities().iter().find_map(|e| match e {
+            Entity::Tv { id, .. } => {
+                let (x, y, w, h) = self.entity_game_rect(e);
+                rects_overlap(p, (x - 1.0, y - 1.0, w + 2.0, h + 2.0)).then(|| (id.as_str(), self.tv_on(&self.room_id, id)))
+            }
+            _ => None,
+        })
     }
 
     pub fn entities(&self) -> &[Entity] {
@@ -600,6 +620,17 @@ impl WorldState {
             return;
         }
 
+        let tv = if controller.jump_pressed { self.tv_prompt().map(|(id, on)| (id.to_owned(), on)) } else { None };
+        if let Some((id, on)) = &tv {
+            let key = (self.room_id.clone(), id.clone());
+            if *on {
+                self.tvs_on.remove(&key);
+            } else {
+                self.tvs_on.insert(key);
+            }
+        }
+        let mut input = controller.clone();
+        input.jump_pressed &= tv.is_none();
         self.player.max_air_jumps = if self.has_double_jump { crate::player::MAX_AIR_JUMPS } else { 0 };
         let pre_v = self.player.velocity;
         let was_on_ground = self.player.on_ground;
@@ -612,7 +643,7 @@ impl WorldState {
             }
             self.player.update(&self.terrain, &auto)
         } else {
-            self.player.update(&self.terrain, controller)
+            self.player.update(&self.terrain, &input)
         };
 
         if jump.is_some() {

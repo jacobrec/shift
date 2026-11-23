@@ -191,7 +191,7 @@ pub enum Trigger {
 
 pub const CLOUD_TILES: (i32, i32) = (4, 2);
 pub const CHAIR_TILES: (i32, i32) = (3, 3);
-pub const CHAIR_IMAGE: &str = "tiles/decorations/armchair";
+pub const TV_TILES: (i32, i32) = (3, 3);
 pub const DIRECTION_NAMES: [&str; 4] = ["Up", "Right", "Down", "Left"];
 
 pub fn direction_vector(direction: u8) -> (i32, i32) {
@@ -222,6 +222,7 @@ pub enum Entity {
     },
     Cloud { id: String, x: i32, y: i32, direction: u8, interval: f32, speed: f32 },
     Chair { id: String, x: i32, y: i32 },
+    Tv { id: String, x: i32, y: i32 },
     Exit { id: String, trigger: Trigger, x: i32, y: i32, w: i32, h: i32, to_room: String, to_exit: String },
 }
 
@@ -238,6 +239,7 @@ impl Entity {
             | Entity::Birds { id, .. }
             | Entity::Cloud { id, .. }
             | Entity::Chair { id, .. }
+            | Entity::Tv { id, .. }
             | Entity::Exit { id, .. } => id,
         }
     }
@@ -253,6 +255,7 @@ impl Entity {
             | Entity::Birds { x, y, .. }
             | Entity::Cloud { x, y, .. }
             | Entity::Chair { x, y, .. }
+            | Entity::Tv { x, y, .. }
             | Entity::Exit { x, y, .. } => (x, y),
         }
     }
@@ -268,6 +271,7 @@ impl Entity {
             | Entity::Birds { x, y, .. }
             | Entity::Cloud { x, y, .. }
             | Entity::Chair { x, y, .. }
+            | Entity::Tv { x, y, .. }
             | Entity::Exit { x, y, .. } => {
                 *x = nx;
                 *y = ny;
@@ -279,6 +283,7 @@ impl Entity {
             Entity::Spawn { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Bowtie { .. } => (2, 2),
             Entity::Cloud { .. } => (CLOUD_TILES.0, CLOUD_TILES.1),
             Entity::Chair { .. } => CHAIR_TILES,
+            Entity::Tv { .. } => TV_TILES,
             Entity::Carrot { .. } | Entity::Jumpshroom { .. } | Entity::Birds { .. } => (1, 1),
             Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }

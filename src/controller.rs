@@ -1,5 +1,6 @@
 use raylib::prelude::*;
 
+#[derive(Clone)]
 pub struct Controller {
     pub jump_pressed: bool,
     pub jump_held: bool,
