@@ -111,6 +111,7 @@ pub enum EntityKind {
     Spawn,
     Carrot,
     Bowtie,
+    DoubleJumpBowtie,
     Jumpshroom,
     EdgeExit,
     DoorExit,
@@ -132,10 +133,11 @@ pub fn decoration_images() -> Vec<&'static str> {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 12] = [
+    pub const ALL: [EntityKind; 13] = [
         EntityKind::Spawn,
         EntityKind::Carrot,
         EntityKind::Bowtie,
+        EntityKind::DoubleJumpBowtie,
         EntityKind::Jumpshroom,
         EntityKind::Bounceshroom,
         EntityKind::Hideshroom,
@@ -151,6 +153,7 @@ impl EntityKind {
             EntityKind::Spawn => "Test spawn",
             EntityKind::Carrot => "Carrot",
             EntityKind::Bowtie => "Bowtie",
+            EntityKind::DoubleJumpBowtie => "Double jump bowtie",
             EntityKind::Jumpshroom => "Jumpshroom",
             EntityKind::EdgeExit => "Edge exit",
             EntityKind::DoorExit => "Door exit",
@@ -168,6 +171,7 @@ impl EntityKind {
             EntityKind::Spawn => "spawn",
             EntityKind::Carrot => "carrot",
             EntityKind::Bowtie => "bowtie",
+            EntityKind::DoubleJumpBowtie => "double_jump_bowtie",
             EntityKind::Jumpshroom => "jumpshroom",
             EntityKind::EdgeExit => "exit",
             EntityKind::DoorExit => "door",
@@ -196,6 +200,7 @@ pub fn entity_type_name(e: &Entity) -> &'static str {
         Entity::Spawn { .. } => "Spawn",
         Entity::Carrot { .. } => "Carrot",
         Entity::Bowtie { .. } => "Bowtie",
+        Entity::DoubleJumpBowtie { .. } => "Double jump bowtie",
         Entity::Jumpshroom { .. } => "Jumpshroom",
         Entity::Decoration { .. } => "Decoration",
         Entity::Bounceshroom { .. } => "Bounceshroom",
@@ -238,6 +243,7 @@ pub fn new_entity(room: &Room, kind: EntityKind, image: &str, rotation: u8, x: i
         EntityKind::Spawn => Entity::Spawn { id, x, y },
         EntityKind::Carrot => Entity::Carrot { id, x, y },
         EntityKind::Bowtie => Entity::Bowtie { id, x, y },
+        EntityKind::DoubleJumpBowtie => Entity::DoubleJumpBowtie { id, x, y },
         EntityKind::Jumpshroom => Entity::Jumpshroom { id, x, y },
         EntityKind::Birds => Entity::Birds { id, x, y },
         EntityKind::Chair => Entity::Chair { id, x, y },
@@ -318,7 +324,7 @@ pub fn rename_entity(room: &mut Room, season: Season, idx: usize, new_id: &str) 
         return Err(format!("ID \"{new_id}\" is already used in this room"));
     }
     match &mut room.entities.get_mut(season)[idx] {
-        Entity::Spawn { id, .. } | Entity::Carrot { id, .. } | Entity::Bowtie { id, .. } | Entity::Jumpshroom { id, .. } | Entity::Decoration { id, .. } | Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } | Entity::Birds { id, .. } | Entity::Cloud { id, .. } | Entity::Chair { id, .. } | Entity::Tv { id, .. } | Entity::Exit { id, .. } => {
+        Entity::Spawn { id, .. } | Entity::Carrot { id, .. } | Entity::Bowtie { id, .. } | Entity::DoubleJumpBowtie { id, .. } | Entity::Jumpshroom { id, .. } | Entity::Decoration { id, .. } | Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } | Entity::Birds { id, .. } | Entity::Cloud { id, .. } | Entity::Chair { id, .. } | Entity::Tv { id, .. } | Entity::Exit { id, .. } => {
             *id = new_id.to_owned()
         }
     }

@@ -153,7 +153,7 @@ Room(
             y: 2,
             w: 1,
             h: 3,
-            to_room: "forest_2",
+            to_room: "forest_1",
             to_exit: "exit_01",
         ),
         Carrot(

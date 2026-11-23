@@ -24,6 +24,8 @@ const STEP_SOUND_INTERVAL: f32 = 0.4;
 const LAND_SOUND_MIN_SPEED: f32 = 1.0;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
+const HINT_TIME: f32 = 6.0;
+const HINT_FADE_TIME: f32 = 1.0;
 const DEATH_TIME: f32 = 1.0;
 const RESPAWN_TIME: f32 = 0.5;
 const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
@@ -194,6 +196,7 @@ pub struct WorldState {
     pub render_dirty: bool,
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
+    hint: Option<(&'static str, f32)>,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
     pub world_height: i32,
     pub following_carrots: Vec<FollowingCarrot>,
@@ -306,6 +309,7 @@ impl WorldState {
             render_dirty: true,
             camera_snap: true,
             room_banner: None,
+            hint: None,
             ground_offsets: std::collections::BTreeMap::new(),
             world_height: 0,
             following_carrots: Vec::new(),
@@ -443,6 +447,15 @@ impl WorldState {
             }
             leader = c.pos;
         }
+    }
+
+    fn show_hint(&mut self, text: &'static str) {
+        self.hint = Some((text, HINT_TIME));
+        self.sfx.push(crate::audio::Sfx::Pickup);
+    }
+
+    pub fn hint(&self) -> Option<(&str, f32)> {
+        self.hint.map(|(text, left)| (text, (left / HINT_FADE_TIME).min(1.0)))
     }
 
     fn show_room_banner(&mut self) {
@@ -605,6 +618,7 @@ impl WorldState {
         self.run_started = false;
         self.has_bowtie = false;
         self.has_double_jump = false;
+        self.hint = None;
         self.respawn();
     }
 
@@ -704,6 +718,12 @@ impl WorldState {
             if *t >= BOUNCE_ANIM_TIME {
                 self.bounce_anim = None;
             }
+        }
+        if let Some((_, t)) = &mut self.hint {
+            *t -= dt;
+        }
+        if self.hint.is_some_and(|(_, t)| t <= 0.0) {
+            self.hint = None;
         }
         if let Some((_, t)) = &mut self.room_banner {
             *t -= dt;
@@ -853,6 +873,7 @@ impl WorldState {
         let room = self.room_id.clone();
         let mut picked = Vec::new();
         let mut got_bowtie = false;
+        let mut got_double_jump = false;
         let mut shrooms = Vec::new();
         for e in self.entities() {
             let r = self.entity_game_rect(e);
@@ -864,9 +885,8 @@ impl WorldState {
                     let center = Vector2::new(r.0 + r.2 / 2.0, r.1 + r.3 / 2.0);
                     picked.push(FollowingCarrot { room: room.clone(), id: id.clone(), pos: center });
                 }
-                Entity::Bowtie { .. } if !self.has_bowtie => {
-                    got_bowtie = true;
-                }
+                Entity::Bowtie { .. } if !self.has_bowtie => got_bowtie = true,
+                Entity::DoubleJumpBowtie { .. } if !self.has_double_jump => got_double_jump = true,
                 Entity::Jumpshroom { id, .. } if !self.jumpshroom_taken(&self.room_id, id) => {
                     shrooms.push((room.clone(), id.clone()));
                 }
@@ -880,7 +900,11 @@ impl WorldState {
         }
         if got_bowtie {
             self.has_bowtie = true;
-            self.sfx.push(crate::audio::Sfx::Pickup);
+            self.show_hint("Press Shift to change season");
+        }
+        if got_double_jump {
+            self.has_double_jump = true;
+            self.show_hint("Press Space in the air to double jump");
         }
         self.following_carrots.extend(picked);
         self.touch_bounceshrooms(pr);

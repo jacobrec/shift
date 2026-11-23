@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -400,6 +400,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
+            Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Exit { trigger: Trigger::Door, .. } => {
                 draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
             }
@@ -446,6 +447,13 @@ fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView)
         let (px, py) = (*x as f32 * ppw, (room.height - y - h) as f32 * ppw);
         draw_decoration_px(d, &ctx.textures, image, ws.season, px, py, *w as f32 * ppw, *h as f32 * ppw, 255);
     }
+}
+
+fn draw_prompt(d: &mut RaylibDrawHandle, text: &str, sw: f32, sh: f32, from_bottom: i32, alpha: f32) {
+    let x = (sw as i32 - d.measure_text(text, 32)) / 2;
+    let y = sh as i32 - from_bottom;
+    d.draw_text(text, x + 2, y + 2, 32, Color::new(0, 0, 0, (alpha * 120.0) as u8));
+    d.draw_text(text, x, y, 32, Color::new(255, 255, 255, (alpha * 255.0) as u8));
 }
 
 fn draw_hud(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: i32) {
@@ -725,19 +733,15 @@ impl Screen for GameScreen {
         }
 
         if let Some((_, on)) = ws.tv_prompt() {
-            let prompt = if on { "Press Space to turn off the TV" } else { "Press Space to turn on the TV" };
-            let x = (sw as i32 - d.measure_text(prompt, 32)) / 2;
-            let y = sh as i32 - 80;
-            d.draw_text(prompt, x + 2, y + 2, 32, Color::new(0, 0, 0, 120));
-            d.draw_text(prompt, x, y, 32, Color::WHITE);
+            draw_prompt(&mut d, if on { "Press Space to turn off the TV" } else { "Press Space to turn on the TV" }, sw, sh, 80, 1.0);
         }
 
         if let Some(on) = ws.fridge_prompt() {
-            let prompt = if on { "Press Space to disable assist mode" } else { "Press Space to enable assist mode" };
-            let x = (sw as i32 - d.measure_text(prompt, 32)) / 2;
-            let y = sh as i32 - 80;
-            d.draw_text(prompt, x + 2, y + 2, 32, Color::new(0, 0, 0, 120));
-            d.draw_text(prompt, x, y, 32, Color::WHITE);
+            draw_prompt(&mut d, if on { "Press Space to disable assist mode" } else { "Press Space to enable assist mode" }, sw, sh, 80, 1.0);
+        }
+
+        if let Some((hint, alpha)) = ws.hint() {
+            draw_prompt(&mut d, hint, sw, sh, 140, alpha);
         }
 
         if ws.speed > 1 {

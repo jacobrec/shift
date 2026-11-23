@@ -300,5 +300,10 @@ Room(
             x: 28,
             y: 24,
         ),
+        DoubleJumpBowtie(
+            id: "double_jump_bowtie_01",
+            x: 32,
+            y: 28,
+        ),
     ]),
 )

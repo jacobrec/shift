@@ -24,6 +24,7 @@ pub fn run() {
     rl.gui_set_style(raylib::consts::GuiControl::DEFAULT, raylib::consts::GuiDefaultProperty::TEXT_SIZE, ui::FONT);
 
     let mut ctx = GameContext::with_options(&mut rl, &thread, &opts);
+    ctx.world_state.has_double_jump = true;
     let initial_screen: Box<dyn screen_manager::Screen<Context = GameContext>> = Box::new(GameScreen::new(&ctx));
     let mut manager = ScreenManager::new(initial_screen, &mut ctx);
 
