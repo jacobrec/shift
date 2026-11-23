@@ -1,11 +1,24 @@
 use raylib::prelude::*;
 
+const SPEED_KEYS: [KeyboardKey; 8] = [
+    KeyboardKey::KEY_ONE,
+    KeyboardKey::KEY_TWO,
+    KeyboardKey::KEY_THREE,
+    KeyboardKey::KEY_FOUR,
+    KeyboardKey::KEY_FIVE,
+    KeyboardKey::KEY_SIX,
+    KeyboardKey::KEY_SEVEN,
+    KeyboardKey::KEY_EIGHT,
+];
+
 #[derive(Clone)]
 pub struct Controller {
     pub jump_pressed: bool,
     pub jump_held: bool,
     pub up_pressed: bool,
     pub shift_pressed: bool,
+    pub checkpoint_pressed: bool,
+    pub speed_key: Option<u32>,
     pub input_dir: Vector2,
     pub raycast_direction: Vector2,
 }
@@ -17,6 +30,8 @@ impl Controller {
             jump_held: false,
             up_pressed: false,
             shift_pressed: false,
+            checkpoint_pressed: false,
+            speed_key: None,
             input_dir: Vector2::zero(),
             raycast_direction: Vector2::zero(),
         }
@@ -33,6 +48,11 @@ impl Controller {
         self.shift_pressed |= rl.is_key_pressed(KeyboardKey::KEY_LEFT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_RIGHT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_X);
+
+        self.checkpoint_pressed |= rl.is_key_pressed(KeyboardKey::KEY_C);
+        if let Some(i) = SPEED_KEYS.iter().position(|&k| rl.is_key_pressed(k)) {
+            self.speed_key = Some(i as u32 + 1);
+        }
 
         self.input_dir = Vector2::new(0.0, 0.0);
         if rl.is_key_down(KeyboardKey::KEY_W) || rl.is_key_down(KeyboardKey::KEY_UP) {
@@ -70,6 +90,7 @@ impl Controller {
         self.jump_pressed = false;
         self.up_pressed = false;
         self.shift_pressed = false;
+        self.checkpoint_pressed = false;
     }
 
     pub fn set_raycast_direction(&mut self, direction: Vector2) {

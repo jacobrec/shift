@@ -180,6 +180,9 @@ pub struct WorldState {
     pub collected_carrots: BTreeSet<(String, String)>,
     tvs_on: BTreeSet<(String, String)>,
     pub deaths: u32,
+    pub assist: bool,
+    pub speed: u32,
+    pub assist_checkpoint: Option<Checkpoint>,
     pub play_time: f32,
     pub run_started: bool,
     pub has_bowtie: bool,
@@ -288,6 +291,9 @@ impl WorldState {
             collected_carrots: BTreeSet::new(),
             tvs_on: BTreeSet::new(),
             deaths: 0,
+            assist: false,
+            speed: 1,
+            assist_checkpoint: None,
             life: Life::Alive,
             death_point: Vector2::zero(),
             play_time: 0.0,
@@ -357,6 +363,32 @@ impl WorldState {
             }
             _ => None,
         })
+    }
+
+    pub fn fridge_prompt(&self) -> Option<bool> {
+        if self.in_transition() {
+            return None;
+        }
+        let p = self.player.tile_rect();
+        let near = self.entities().iter().any(|e| {
+            let fridge = matches!(e, Entity::Decoration { image, .. } if image.ends_with("/fridge"));
+            let (x, y, w, h) = self.entity_game_rect(e);
+            fridge && rects_overlap(p, (x - 1.0, y - 1.0, w + 2.0, h + 2.0))
+        });
+        near.then_some(self.assist)
+    }
+
+    fn toggle_assist(&mut self) {
+        self.assist = !self.assist;
+        self.speed = 1;
+        self.assist_checkpoint = None;
+        self.sfx.push(crate::audio::Sfx::Pickup);
+    }
+
+    fn place_assist_checkpoint(&mut self) {
+        let (x, y) = self.player_room_pos();
+        self.assist_checkpoint = Some(Checkpoint { room: self.room_id.clone(), x, y, season: self.season });
+        self.sfx.push(crate::audio::Sfx::Pickup);
     }
 
     pub fn entities(&self) -> &[Entity] {
@@ -582,7 +614,7 @@ impl WorldState {
 
     fn respawn(&mut self) {
         self.life = Life::Respawning(0.0);
-        let mut cp = self.checkpoint.clone();
+        let mut cp = self.assist_checkpoint.clone().unwrap_or_else(|| self.checkpoint.clone());
         if !self.level.rooms.contains_key(&cp.room) {
             let start = self.level.level.start_room.clone();
             let room = if self.level.rooms.contains_key(&start) {
@@ -609,7 +641,10 @@ impl WorldState {
     }
 
     pub fn update(&mut self, dt: f32, controller: &mut Controller) {
-        self.accumulator = (self.accumulator + dt).min(MAX_FRAME_TIME);
+        if let Some(speed) = controller.speed_key.take().filter(|_| self.assist) {
+            self.speed = speed;
+        }
+        self.accumulator = (self.accumulator + dt / self.speed as f32).min(MAX_FRAME_TIME);
         while self.accumulator >= STEP {
             self.step(controller);
             controller.end_step();
@@ -686,6 +721,11 @@ impl WorldState {
             self.shift_season();
         }
 
+        let standing = self.player.on_ground && self.player.velocity == Vector2::zero() && self.terrain.firm(self.player.rect().shifted(1, 1));
+        if controller.checkpoint_pressed && self.assist && !self.in_transition() && standing {
+            self.place_assist_checkpoint();
+        }
+
         if self.terrain.step_clouds(&mut self.player) {
             self.die(self.player.center());
             return;
@@ -700,8 +740,12 @@ impl WorldState {
                 self.tvs_on.insert(key);
             }
         }
+        let fridge = controller.jump_pressed && self.fridge_prompt().is_some();
+        if fridge {
+            self.toggle_assist();
+        }
         let mut input = controller.clone();
-        input.jump_pressed &= tv.is_none();
+        input.jump_pressed &= tv.is_none() && !fridge;
         self.player.max_air_jumps = if self.has_double_jump { crate::player::MAX_AIR_JUMPS } else { 0 };
         let pre_v = self.player.velocity;
         let was_on_ground = self.player.on_ground;

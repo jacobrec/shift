@@ -289,6 +289,13 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
     let ppw = pixels_per_world_unit();
     let ws = &ctx.world_state;
     let room = view.room;
+    if let Some(cp) = ws.assist_checkpoint.as_ref().filter(|cp| view.current && !front && cp.room == view.id) {
+        let flag = &ctx.textures.entities.checkpoint;
+        let unit = ppw / PIXELS_PER_TILE as f32;
+        let (w, h) = (flag.width as f32 * unit, flag.height as f32 * unit);
+        let at = Vector2::new((cp.x + 0.875) * ppw - w / 2.0, (room.height as f32 - cp.y) * ppw - h);
+        d.draw_texture_ex(flag, at, 0.0, unit, Color::WHITE);
+    }
     for e in room.entities.get(ws.season) {
         if (view.current && ws.chair_occupied(e)) != front {
             continue;
@@ -591,6 +598,20 @@ impl Screen for GameScreen {
             let y = sh as i32 - 80;
             d.draw_text(prompt, x + 2, y + 2, 32, Color::new(0, 0, 0, 120));
             d.draw_text(prompt, x, y, 32, Color::WHITE);
+        }
+
+        if let Some(on) = ws.fridge_prompt() {
+            let prompt = if on { "Press Space to disable assist mode" } else { "Press Space to enable assist mode" };
+            let x = (sw as i32 - d.measure_text(prompt, 32)) / 2;
+            let y = sh as i32 - 80;
+            d.draw_text(prompt, x + 2, y + 2, 32, Color::new(0, 0, 0, 120));
+            d.draw_text(prompt, x, y, 32, Color::WHITE);
+        }
+
+        if ws.speed > 1 {
+            let speed = format!("1/{}x", ws.speed);
+            d.draw_text(&speed, 22, sh as i32 - 58, 32, Color::new(0, 0, 0, 120));
+            d.draw_text(&speed, 20, sh as i32 - 60, 32, Color::WHITE);
         }
 
         if let Some((name, alpha)) = ws.room_banner() {
