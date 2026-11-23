@@ -70,7 +70,13 @@ impl Editor {
         text(d, &format!("{} x {}", room.width, room.height), x + 60.0, y + 6.0, TEXT);
         let rz = rect(x + 200.0, y, 80.0, 24.0);
         self.action_button(d, env, rz, ActionId::ResizeRoom, "Resize...");
-        y += 36.0;
+        y += 32.0;
+        if self.ui.check(d, rect(x, y, 20.0, 20.0), "Ambient particles", room.ambient, true) {
+            let on = !room.ambient;
+            self.edit_room(env, "room ambient particles", move |r| r.ambient = on);
+        }
+        self.ui.tip(rect(x, y, 200.0, 20.0), "Show the drifting background particles in this room.");
+        y += 30.0;
         let (mut carrots, mut exits) = (0, 0);
         for e in room.entities.get(self.season) {
             match e {

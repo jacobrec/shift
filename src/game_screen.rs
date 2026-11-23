@@ -474,7 +474,10 @@ impl Screen for GameScreen {
             }
         }
 
-        self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Behind, ws.season);
+        let ambient = ws.room().is_none_or(|r| r.ambient);
+        if ambient {
+            self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Behind, ws.season);
+        }
 
         {
             let mut d2 = d.begin_mode2D(self.camera);
@@ -545,7 +548,9 @@ impl Screen for GameScreen {
             }
         }
 
-        self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);
+        if ambient {
+            self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);
+        }
 
         if ws.run_started {
             draw_hud(&mut d, &ctx.textures, ws, sw as i32);

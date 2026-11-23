@@ -30,6 +30,14 @@ fn entities_omittable(e: &Layered<Vec<Entity>>) -> bool {
     matches!(e, Layered::Shared(v) if v.is_empty())
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
+}
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename = "Room")]
 struct RoomFile {
@@ -38,6 +46,8 @@ struct RoomFile {
     height: i32,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     name: String,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    ambient: bool,
     #[serde(default = "empty_layer", skip_serializing_if = "layer_is_omittable")]
     background: LayerFile,
     #[serde(default = "empty_layer", skip_serializing_if = "layer_is_omittable")]
@@ -205,6 +215,7 @@ pub fn room_to_string(room: &mut Room) -> Result<String, String> {
         width: w,
         height: h,
         name: room.name.clone(),
+        ambient: room.ambient,
         background: encode_layer(b),
         midground: encode_layer(m),
         decoration: encode_layer(d),
@@ -225,6 +236,7 @@ pub fn room_from_str(text: &str) -> Result<Room, String> {
         width: w,
         height: h,
         name: f.name,
+        ambient: f.ambient,
         layers: [
             decode_layer(&f.background, w, h, "background")?,
             decode_layer(&f.midground, w, h, "midground")?,
