@@ -586,6 +586,28 @@ impl WorldState {
         (x as f32, (rh - y - h) as f32, w as f32, h as f32)
     }
 
+    pub fn return_to_start(&mut self) {
+        let level = &self.level.level;
+        let (room, season, spawn) = (level.start_room.clone(), level.start_season, level.start_spawn.clone());
+        let at = self.level.rooms.get(&room).and_then(|r| {
+            r.entities.get(season).iter().find_map(|e| match e {
+                Entity::Spawn { id, x, y } if *id == spawn => Some((*x as f32, *y as f32)),
+                _ => None,
+            })
+        });
+        let Some((x, y)) = at else { return };
+        self.checkpoint = Checkpoint { room, x, y, season };
+        self.assist_checkpoint = None;
+        self.following_carrots.clear();
+        self.collected_carrots.clear();
+        self.deaths = 0;
+        self.play_time = 0.0;
+        self.run_started = false;
+        self.has_bowtie = false;
+        self.has_double_jump = false;
+        self.respawn();
+    }
+
     pub fn death_marker(&self) -> Option<Vector2> {
         self.death_frame().map(|_| self.death_point)
     }

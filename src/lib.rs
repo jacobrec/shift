@@ -172,6 +172,7 @@ pub fn run() {
         raylib::ffi::SetTraceLogLevel(raylib::ffi::TraceLogLevel::LOG_WARNING as i32);
     }
     rl.set_target_fps(60);
+    rl.set_exit_key(None);
 
     let mut ctx = GameContext::with_options(&mut rl, &thread, &opts);
     let initial_screen: Box<dyn screen_manager::Screen<Context = GameContext>> = Box::new(GameScreen::new(&ctx));

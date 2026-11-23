@@ -19,6 +19,12 @@ pub struct Controller {
     pub shift_pressed: bool,
     pub checkpoint_pressed: bool,
     pub speed_key: Option<u32>,
+    pub pause_pressed: bool,
+    pub confirm_pressed: bool,
+    pub menu_step: i32,
+    pub menu_side: i32,
+    pub click: bool,
+    pub mouse: Vector2,
     pub input_dir: Vector2,
     pub raycast_direction: Vector2,
 }
@@ -32,6 +38,12 @@ impl Controller {
             shift_pressed: false,
             checkpoint_pressed: false,
             speed_key: None,
+            pause_pressed: false,
+            confirm_pressed: false,
+            menu_step: 0,
+            menu_side: 0,
+            click: false,
+            mouse: Vector2::zero(),
             input_dir: Vector2::zero(),
             raycast_direction: Vector2::zero(),
         }
@@ -53,6 +65,14 @@ impl Controller {
         if let Some(i) = SPEED_KEYS.iter().position(|&k| rl.is_key_pressed(k)) {
             self.speed_key = Some(i as u32 + 1);
         }
+
+        let pressed = |keys: &[KeyboardKey]| keys.iter().any(|&k| rl.is_key_pressed(k));
+        self.pause_pressed = pressed(&[KeyboardKey::KEY_ESCAPE]);
+        self.confirm_pressed = pressed(&[KeyboardKey::KEY_ENTER, KeyboardKey::KEY_SPACE, KeyboardKey::KEY_Z]);
+        self.menu_step = pressed(&[KeyboardKey::KEY_DOWN, KeyboardKey::KEY_S]) as i32 - pressed(&[KeyboardKey::KEY_UP, KeyboardKey::KEY_W]) as i32;
+        self.menu_side = pressed(&[KeyboardKey::KEY_RIGHT, KeyboardKey::KEY_D]) as i32 - pressed(&[KeyboardKey::KEY_LEFT, KeyboardKey::KEY_A]) as i32;
+        self.click = rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT);
+        self.mouse = rl.get_mouse_position();
 
         self.input_dir = Vector2::new(0.0, 0.0);
         if rl.is_key_down(KeyboardKey::KEY_W) || rl.is_key_down(KeyboardKey::KEY_UP) {

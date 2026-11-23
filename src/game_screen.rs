@@ -10,6 +10,89 @@ use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
 use screen_manager::{Screen, ScreenCommand};
 
+const BUTTON_SIZE: Vector2 = Vector2::new(480.0, 72.0);
+const SPEED_BUTTON_WIDTH: f32 = 76.0;
+const BUTTON_GAP: f32 = 24.0;
+const SPEED_GAP: f32 = 8.0;
+const BUTTON_PATCH: i32 = 14;
+const BUTTON_TEXT_SIZE: i32 = 36;
+const SPEED_TEXT_SIZE: i32 = 28;
+const BUTTON_TEXT_HOVER: Color = Color::new(33, 24, 27, 255);
+const SPEED_ACTIVE: Color = Color::new(240, 181, 65, 255);
+
+#[derive(Clone, Copy, PartialEq)]
+enum PauseAction {
+    Continue,
+    Speed(u32),
+    ClearCheckpoint,
+    ReturnToBurrow,
+    Quit,
+}
+
+impl PauseAction {
+    fn label(self) -> String {
+        match self {
+            PauseAction::Continue => "Continue".into(),
+            PauseAction::Speed(1) => "1x".into(),
+            PauseAction::Speed(n) => format!("1/{n}x"),
+            PauseAction::ClearCheckpoint => "Clear Checkpoint".into(),
+            PauseAction::ReturnToBurrow => "Return to Burrow".into(),
+            PauseAction::Quit => "Quit".into(),
+        }
+    }
+}
+
+fn pause_rows(ws: &crate::world::WorldState) -> Vec<Vec<PauseAction>> {
+    let assist_rows = [(1..=8).map(PauseAction::Speed).collect(), vec![PauseAction::ClearCheckpoint]];
+    let in_burrow = ws.room_id == ws.level.level.start_room;
+    std::iter::once(vec![PauseAction::Continue])
+        .chain(ws.assist.then_some(assist_rows).into_iter().flatten())
+        .chain((!in_burrow).then(|| vec![PauseAction::ReturnToBurrow]))
+        .chain([vec![PauseAction::Quit]])
+        .collect()
+}
+
+fn pause_buttons(rows: &[Vec<PauseAction>], sw: f32, sh: f32) -> Vec<Vec<Rectangle>> {
+    let total = rows.len() as f32 * (BUTTON_SIZE.y + BUTTON_GAP) - BUTTON_GAP;
+    let top = (sh - total) / 2.0 + 40.0;
+    rows.iter()
+        .enumerate()
+        .map(|(r, row)| {
+            let (w, gap) = if row.len() == 1 { (BUTTON_SIZE.x, 0.0) } else { (SPEED_BUTTON_WIDTH, SPEED_GAP) };
+            let left = (sw - (row.len() as f32 * w + (row.len() - 1) as f32 * gap)) / 2.0;
+            let y = top + r as f32 * (BUTTON_SIZE.y + BUTTON_GAP);
+            (0..row.len()).map(|c| Rectangle::new(left + c as f32 * (w + gap), y, w, BUTTON_SIZE.y)).collect()
+        })
+        .collect()
+}
+
+fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: f32, sh: f32, selected: (usize, usize)) {
+    d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 160));
+    draw_hud(d, textures, ws, sw as i32);
+    let rows = pause_rows(ws);
+    for (r, (row, rects)) in rows.iter().zip(pause_buttons(&rows, sw, sh)).enumerate() {
+        for (c, (action, rect)) in row.iter().zip(rects).enumerate() {
+            let hovered = (r, c) == selected;
+            let active = *action == PauseAction::Speed(ws.speed);
+            let tint = if active { SPEED_ACTIVE } else { Color::WHITE };
+            let texture = if hovered { &textures.ui.button_filled } else { &textures.ui.button_border };
+            let patch = NPatchInfo {
+                source: Rectangle::new(0.0, 0.0, texture.width as f32, texture.height as f32),
+                left: BUTTON_PATCH,
+                top: BUTTON_PATCH,
+                right: BUTTON_PATCH,
+                bottom: BUTTON_PATCH,
+                layout: NPatchLayout::NPATCH_NINE_PATCH,
+            };
+            d.draw_texture_n_patch(texture, patch, rect, Vector2::zero(), 0.0, tint);
+            let (label, size) = (action.label(), if row.len() > 1 { SPEED_TEXT_SIZE } else { BUTTON_TEXT_SIZE });
+            let x = rect.x as i32 + (rect.width as i32 - d.measure_text(&label, size)) / 2;
+            let y = rect.y as i32 + (rect.height as i32 - size) / 2;
+            d.draw_text(&label, x, y, size, if hovered { BUTTON_TEXT_HOVER } else { tint });
+        }
+    }
+}
+
 const DEFAULT_SPRITE_PALLETTE: &[f32; 4] = &[172.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0];
 const COLOR_PALETTES: &[[f32; 4]] = &[
     [99.0 / 255.0, 155.0 / 255.0, 1.0, 1.0],
@@ -209,6 +292,8 @@ pub struct GameScreen {
     camera_velocity: Vector2,
     screen_width: f32,
     screen_height: f32,
+    pause: Option<(usize, usize)>,
+    pause_mouse: Vector2,
     ambient: crate::effects::Ambient,
     pan_from: Option<Vector2>,
     pan_offset: Vector2,
@@ -262,6 +347,8 @@ impl GameScreen {
             pan_offset: Vector2::zero(),
             origin: Vector2::zero(),
             room_id: ctx.world_state.room_id.clone(),
+            pause: None,
+            pause_mouse: Vector2::zero(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -388,11 +475,56 @@ fn draw_hud(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &cra
     text(d, &clock, (sw - d.measure_text(&clock, SIZE)) / 2);
 }
 
+impl GameScreen {
+    fn update_pause(&mut self, (row, col): (usize, usize), ctx: &mut GameContext) -> ScreenCommand<GameContext> {
+        let ws = &mut ctx.world_state;
+        let c = &ctx.controller;
+        let rows = pause_rows(ws);
+        let buttons = pause_buttons(&rows, self.screen_width, self.screen_height);
+        let new_row = (row.min(rows.len() - 1) as i32 + c.menu_step).rem_euclid(rows.len() as i32) as usize;
+        let mut col = if new_row == row { col.min(rows[row].len() - 1) } else { rows[new_row].iter().position(|a| *a == PauseAction::Speed(ws.speed)).unwrap_or(0) };
+        col = (col as i32 + c.menu_side).rem_euclid(rows[new_row].len() as i32) as usize;
+        let mut selected = (new_row, col);
+        if c.mouse != self.pause_mouse {
+            self.pause_mouse = c.mouse;
+            let hit = |r: usize, rects: &Vec<Rectangle>| rects.iter().position(|b| b.check_collision_point_rec(c.mouse)).map(|c| (r, c));
+            selected = buttons.iter().enumerate().find_map(|(r, rects)| hit(r, rects)).unwrap_or(selected);
+        }
+        self.pause = Some(selected);
+        let clicked = c.click && buttons[selected.0][selected.1].check_collision_point_rec(c.mouse);
+        if !(c.confirm_pressed || clicked) {
+            return ScreenCommand::None;
+        }
+        match rows[selected.0][selected.1] {
+            PauseAction::Speed(n) => ws.speed = n,
+            PauseAction::ClearCheckpoint => ws.assist_checkpoint = None,
+            PauseAction::Quit => return ScreenCommand::Pop,
+            action => {
+                if action == PauseAction::ReturnToBurrow {
+                    ws.return_to_start();
+                }
+                self.pause = None;
+                ctx.controller.end_step();
+            }
+        }
+        ScreenCommand::None
+    }
+}
+
 impl Screen for GameScreen {
     type Context = GameContext;
 
     fn update(&mut self, dt: f32, ctx: &mut Self::Context) -> ScreenCommand<Self::Context> {
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
+
+        if ctx.controller.pause_pressed {
+            self.pause = if self.pause.is_some() { None } else { Some((0, 0)) };
+            self.pause_mouse = ctx.controller.mouse;
+            ctx.controller.end_step();
+        }
+        if let Some(selected) = self.pause {
+            return self.update_pause(selected, ctx);
+        }
 
         if ctx.updating {
             ctx.world_state.update(dt, &mut ctx.controller);
@@ -588,7 +720,7 @@ impl Screen for GameScreen {
             d2.draw_texture_ex(mark, at, 0.0, px, Color::WHITE);
         }
 
-        if ws.run_started {
+        if ws.run_started && self.pause.is_none() {
             draw_hud(&mut d, &ctx.textures, ws, sw as i32);
         }
 
@@ -630,6 +762,10 @@ impl Screen for GameScreen {
         let flash = ws.death_flash();
         if flash > 0.0 {
             d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(200, 30, 30, (flash * 200.0) as u8));
+        }
+
+        if let Some(selected) = self.pause {
+            draw_pause_menu(&mut d, &ctx.textures, ws, sw, sh, selected);
         }
 
         if ctx.debug_enabled {
