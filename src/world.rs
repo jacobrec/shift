@@ -24,6 +24,8 @@ const STEP_SOUND_INTERVAL: f32 = 0.4;
 const LAND_SOUND_MIN_SPEED: f32 = 1.0;
 const ARRIVE_RISE_SPEED: f32 = 11.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
+const DEATH_TIME: f32 = 1.0;
+const RESPAWN_TIME: f32 = 0.5;
 const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
 const CARROT_FOLLOW_GAP: f32 = 1.3;
 const CARROT_FOLLOW_RATE: f32 = 12.0;
@@ -77,8 +79,12 @@ impl StartOptions {
         let mut opts = StartOptions::default();
         let mut it = args.into_iter();
         while let Some(arg) = it.next() {
-            let mut value = |name: &str| it.next().ok_or_else(|| format!("{name} needs a value"));
-            match arg.as_str() {
+            let (flag, inline) = match arg.split_once('=') {
+                Some((flag, v)) => (flag.to_owned(), Some(v.to_owned())),
+                None => (arg, None),
+            };
+            let mut value = |name: &str| inline.clone().or_else(|| it.next()).ok_or_else(|| format!("{name} needs a value"));
+            match flag.as_str() {
                 "--level" => opts.level_dir = PathBuf::from(value("--level")?),
                 "--room" => opts.room = Some(value("--room")?),
                 "--season" => {
@@ -124,6 +130,13 @@ struct PendingArrival {
     check_y: f32,
     arrive_edge: Option<Edge>,
     pan: Option<Vector2>,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum Life {
+    Alive,
+    Dying(f32),
+    Respawning(f32),
 }
 
 #[derive(Debug, Clone)]
@@ -192,6 +205,7 @@ pub struct WorldState {
     step_sound_timer: f32,
     transition: Transition,
     flash: f32,
+    life: Life,
     warned: HashSet<String>,
 }
 
@@ -241,15 +255,21 @@ impl WorldState {
                         _ => None,
                     })
                 });
-                spawn.ok_or_else(|| {
+                let door = || {
+                    let exit = room.entities.get(season).iter().find(|e| e.is_exit())?;
+                    let (x, y, _, _) = arrival_rect(room.width, room.height, exit);
+                    Some((x as f32, y as f32))
+                };
+                spawn.or_else(door).ok_or_else(|| {
                     format!(
-                        "room \"{room_id}\" has no Spawn entity{}; pass --at x,y",
+                        "room \"{room_id}\" has no Spawn or Exit entity{}; pass --at x,y",
                         wanted.map(|w| format!(" named \"{w}\"")).unwrap_or_default()
                     )
                 })?
             }
         };
 
+        let room_start = data.level.start_room.clone();
         let mut world = WorldState {
             player: Player::new(0.0, 0.0),
             terrain: Terrain::empty(0, 0),
@@ -262,9 +282,10 @@ impl WorldState {
             collected_carrots: BTreeSet::new(),
             tvs_on: BTreeSet::new(),
             deaths: 0,
+            life: Life::Alive,
             play_time: 0.0,
             run_started: false,
-            has_bowtie: false,
+            has_bowtie: opts.room.as_ref().is_some_and(|r| *r != room_start),
             has_double_jump: false,
             jumpshroom_timers: std::collections::BTreeMap::new(),
             render_cache: None,
@@ -524,10 +545,29 @@ impl WorldState {
         (x as f32, (rh - y - h) as f32, w as f32, h as f32)
     }
 
+    pub fn death_frame(&self) -> Option<usize> {
+        let last = crate::effects::death_anim::FRAMES - 1;
+        let at = |t: f32, total: f32| ((t / total * last as f32) as usize).min(last);
+        match self.life {
+            Life::Alive => None,
+            Life::Dying(t) => Some(at(t, DEATH_TIME)),
+            Life::Respawning(t) => Some(last - at(t, RESPAWN_TIME)),
+        }
+    }
+
     pub fn die(&mut self) {
+        if !matches!(self.life, Life::Alive) {
+            return;
+        }
         self.deaths += 1;
         self.sfx.push(crate::audio::Sfx::Hurt);
         self.following_carrots.clear();
+        self.life = Life::Dying(0.0);
+        self.flash = DEATH_FLASH_TIME;
+    }
+
+    fn respawn(&mut self) {
+        self.life = Life::Respawning(0.0);
         let mut cp = self.checkpoint.clone();
         if !self.level.rooms.contains_key(&cp.room) {
             let start = self.level.level.start_room.clone();
@@ -548,7 +588,6 @@ impl WorldState {
         }
         self.season = cp.season;
         self.enter_room(&cp.room, cp.x, cp.y);
-        self.flash = DEATH_FLASH_TIME;
     }
 
     fn set_checkpoint(&mut self, x: f32, y: f32) {
@@ -599,6 +638,24 @@ impl WorldState {
             *t -= dt;
             if *t <= 0.0 {
                 self.room_banner = None;
+            }
+        }
+
+        match &mut self.life {
+            Life::Alive => {}
+            Life::Dying(t) => {
+                *t += dt;
+                if *t >= DEATH_TIME {
+                    self.respawn();
+                }
+                return;
+            }
+            Life::Respawning(t) => {
+                *t += dt;
+                if *t >= RESPAWN_TIME {
+                    self.life = Life::Alive;
+                }
+                return;
             }
         }
 

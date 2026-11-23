@@ -15,16 +15,12 @@ month. Character is a bunny. Collectable "carrots"
 
 ### Animations
 - Going through holes
-- Death animation
 - Ending scene
 - Begining scene
 - More idle animations
 
 ### Effects
 - Season transition effect (falling yellow red leaves, flowers and sun?)
-- Room transition pan
-- No particle effects in burrow
-- Walljump puff
 
 ### Mechanics
 - Thin one way platforms

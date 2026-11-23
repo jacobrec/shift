@@ -1,6 +1,7 @@
 pub mod ambient;
 pub mod birds;
 pub mod burst;
+pub mod death_anim;
 pub mod dust_puff;
 pub mod parallax;
 pub mod pollen;

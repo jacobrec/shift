@@ -74,6 +74,7 @@ use std::cell::RefCell;
 
 pub struct GameContext {
     pub textures: TextureManager,
+    pub death_frames: Vec<Texture2D>,
     pub sfx: audio::SfxBank,
     pub render_state: GameRenderState,
     pub controller: Controller,
@@ -103,6 +104,7 @@ impl GameContext {
 
     pub fn with_options(rl: &mut RaylibHandle, thread: &RaylibThread, opts: &StartOptions) -> Self {
         let textures = TextureManager::load(rl, thread);
+        let death_frames = effects::death_anim::render_frames(rl, thread, &textures.player.bunny.idle[0]);
 
         let player_shader = rl.load_shader(
             thread,
@@ -127,6 +129,7 @@ impl GameContext {
 
         GameContext {
             textures,
+            death_frames,
             sfx: audio::SfxBank::load(),
             render_state: GameRenderState {
                 player_shader: RefCell::new(player_shader),

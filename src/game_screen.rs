@@ -78,6 +78,7 @@ fn render_player(
     textures: &crate::TextureManager,
     shader: &mut Shader,
     shader_locs: &ShaderLocs,
+    death_frame: Option<&Texture2D>,
     debug_render: bool,
 ) {
     macro_rules! animate {
@@ -107,7 +108,9 @@ fn render_player(
     let rotation = 0.0;
 
     let pt = &textures.player.bunny;
-    let texture = if player.is_sliding {
+    let texture = if let Some(frame) = death_frame {
+        frame
+    } else if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
         if player.is_walking() {
@@ -133,10 +136,12 @@ fn render_player(
     let rh = 4.0;
     let fudge_x = 0.0;
     let fudge_y = 0.0;
-    let fudge_x_off = 2.0 + 0.125 * player.facing_dir as f32 - player.size().x / 2.0;
-    let fudge_y_off = 1.0;
-    let tw = rw * pixels_per_world_unit() * (1.0 + fudge_x);
-    let th = rh * pixels_per_world_unit() * (1.0 + fudge_y);
+    let scale = texture.width as f32 / pt.idle[0].width as f32;
+    let grow = (scale - 1.0) * rw / 2.0;
+    let fudge_x_off = 2.0 + 0.125 * player.facing_dir as f32 - player.size().x / 2.0 + grow;
+    let fudge_y_off = 1.0 + grow;
+    let tw = rw * scale * pixels_per_world_unit() * (1.0 + fudge_x);
+    let th = rh * scale * pixels_per_world_unit() * (1.0 + fudge_y);
 
     let palette = &COLOR_PALETTES[player.air_jumps as usize];
 
@@ -536,6 +541,7 @@ impl Screen for GameScreen {
                 &ctx.textures,
                 &mut shader,
                 &ctx.render_state.shader_locs,
+                ws.death_frame().map(|i| &ctx.death_frames[i]),
                 ctx.debug_enabled,
             );
             for v in &views {
