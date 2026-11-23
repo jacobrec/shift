@@ -70,7 +70,7 @@ impl Editor {
         match (self.active, self.paint_mode) {
             (LayerSel::Tile(TileLayer::Decoration), _) => {
                 text(d, "Pick an image, then click in the room", PALETTE.x + 8.0, PALETTE.y + 32.0, TEXT_DIM);
-                self.draw_decoration_images(d, env, PALETTE.x + 8.0, PALETTE.y + 56.0);
+                self.draw_decoration_images(d, env, PALETTE.x + 8.0);
             }
             (LayerSel::Entities, _) => self.draw_entity_palette(d, env),
             (_, PaintMode::Terrain) => self.draw_terrain_palette(d, env),
@@ -317,14 +317,22 @@ impl Editor {
         self.recent.truncate(10);
     }
 
-    fn draw_decoration_images(&mut self, d: &mut RaylibDrawHandle, env: &mut Env, x: f32, mut y: f32) {
+    fn draw_decoration_images(&mut self, d: &mut RaylibDrawHandle, env: &mut Env, x: f32) {
         let images = ops::decoration_images();
+        let list_r = rect(PALETTE.x, PALETTE.y + 52.0, PALETTE.width, PALETTE.height - 52.0);
+        let max_scroll = (images.len() as f32 * 44.0 - list_r.height).max(0.0);
+        if self.ui.hover(list_r) && self.ui.inp.wheel != 0.0 {
+            self.palette_scroll -= self.ui.inp.wheel * 40.0;
+        }
+        self.palette_scroll = self.palette_scroll.clamp(0.0, max_scroll);
+        let mut y = list_r.y + 4.0 - self.palette_scroll;
         if images.is_empty() {
             text(d, "No images in gfx/tiles/decorations", x, y, TEXT_DIM);
         }
+        ui::clip(list_r);
         for id in images {
             let rr = rect(PALETTE.x + 4.0, y, PALETTE.width - 8.0, 40.0);
-            let hover = self.ui.hover(rr);
+            let hover = self.ui.hover(rr) && ui::contains(list_r, self.ui.inp.mouse);
             row_highlight(d, rr, self.decoration_image == id, hover);
             let ir = rect(x + 4.0, y + 4.0, 32.0, 32.0);
             if let Some(tex) = env.textures.single_tile_in(id, tile_season(self.season)) {
@@ -340,6 +348,7 @@ impl Editor {
             }
             y += 44.0;
         }
+        ui::unclip();
     }
 
     fn draw_entity_palette(&mut self, d: &mut RaylibDrawHandle, env: &mut Env) {
