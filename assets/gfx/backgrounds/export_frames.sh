@@ -19,7 +19,7 @@ find_aseprite() {
 }
 
 outputs() {
-    find "$OUT_DIR" -maxdepth 1 \( -name "$1.png" \) "${@:2}"
+    find "$OUT_DIR" -maxdepth 1 -name "$1_l[0-9]*.png" "${@:2}"
 }
 
 ASE="$(find_aseprite)"
@@ -41,6 +41,5 @@ for file in "${files[@]}"; do
     outputs "$name" -delete
     "$ASE" -b "$file" --split-layers --save-as "$OUT_DIR/${name}_l{layer}.png" >/dev/null
     count=$(outputs "$name" | wc -l | tr -d ' ')
-    [[ $count -eq 1 ]] && mv "$OUT_DIR/${name}_l0.png" "$OUT_DIR/$name.png"
     echo "$name: exported $count layer(s)"
 done

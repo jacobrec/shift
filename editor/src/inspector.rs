@@ -14,6 +14,7 @@ const H_FIELD: u32 = 2005;
 const TO_ROOM_DD: u32 = 2010;
 const TO_EXIT_DD: u32 = 2011;
 const DIRECTION_DD: u32 = 2012;
+const BACKDROP_DD: u32 = 2013;
 const INTERVAL_FIELD: u32 = 2006;
 const SPEED_FIELD: u32 = 2007;
 
@@ -77,6 +78,14 @@ impl Editor {
         }
         self.ui.tip(rect(x, y, 200.0, 20.0), "Show the drifting background particles in this room.");
         y += 30.0;
+        text(d, "Backdrop", x, y + 6.0, TEXT);
+        let items: Vec<String> = std::iter::once("(none)").chain(BACKDROPS.iter().copied()).map(str::to_owned).collect();
+        let selected = items.iter().position(|b| *b == room.backdrop).unwrap_or(0);
+        if let Some(i) = self.ui.dropdown(d, BACKDROP_DD, rect(x + 80.0, y, 200.0, 24.0), &items, Some(selected), "", true) {
+            let backdrop = if i == 0 { String::new() } else { items[i].clone() };
+            self.edit_room(env, "room backdrop", move |r| r.backdrop = backdrop.clone());
+        }
+        y += 32.0;
         let (mut carrots, mut exits) = (0, 0);
         for e in room.entities.get(self.season) {
             match e {

@@ -399,25 +399,26 @@ pub fn background_parallax(index: usize, count: usize) -> f32 {
 pub fn draw_backgrounds(
     d: &mut impl RaylibDraw,
     textures: &TextureManager,
+    backdrop: &str,
     screen_w: f32,
     screen_h: f32,
     from_center_x: f32,
-    climb: f32,
+    rise: f32,
     season: Season,
     pixel_scale: f32,
 ) {
-    let layers = textures.background_layers_in(tile_season(season));
+    let layers = textures.backdrop_layers(backdrop, tile_season(season));
     for (i, tex) in layers.iter().enumerate() {
         let f = background_parallax(i, layers.len());
-        draw_background_layer(d, tex, screen_w, screen_h, from_center_x * f, climb, pixel_scale);
+        draw_background_layer(d, tex, screen_w, screen_h, from_center_x * f, rise * f, pixel_scale);
     }
 }
 
-fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan_x: f32, climb: f32, pixel_scale: f32) {
+fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32, screen_h: f32, pan_x: f32, pan_y: f32, pixel_scale: f32) {
     let (tw, th) = (tex.width as f32, tex.height as f32);
-    let scale = pixel_scale.max(screen_w / tw).max(screen_h / (th / 2.0));
+    let scale = pixel_scale.max(screen_w / tw).max(screen_h / th);
     let (iw, ih) = (tw * scale, th * scale);
-    let y = screen_h - ih + climb * (ih / 2.0 - screen_h);
+    let y = screen_h - ih + pan_y.clamp(0.0, ih - screen_h);
     let mut x = ((screen_w - iw) / 2.0 - pan_x).rem_euclid(iw) - iw;
     let src = Rectangle::new(0.0, 0.0, tw, th);
     while x < screen_w {

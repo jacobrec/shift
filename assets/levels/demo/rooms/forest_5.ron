@@ -2,6 +2,7 @@ Room(
     version: 1,
     width: 64,
     height: 32,
+    backdrop: "forest",
     midground: Shared(Tiles(
         legend: {
             'g': Auto("tiles/grass"),

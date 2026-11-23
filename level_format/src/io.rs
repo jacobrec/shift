@@ -48,6 +48,8 @@ struct RoomFile {
     name: String,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     ambient: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    backdrop: String,
     #[serde(default = "empty_layer", skip_serializing_if = "layer_is_omittable")]
     background: LayerFile,
     #[serde(default = "empty_layer", skip_serializing_if = "layer_is_omittable")]
@@ -216,6 +218,7 @@ pub fn room_to_string(room: &mut Room) -> Result<String, String> {
         height: h,
         name: room.name.clone(),
         ambient: room.ambient,
+        backdrop: room.backdrop.clone(),
         background: encode_layer(b),
         midground: encode_layer(m),
         decoration: encode_layer(d),
@@ -237,6 +240,7 @@ pub fn room_from_str(text: &str) -> Result<Room, String> {
         height: h,
         name: f.name,
         ambient: f.ambient,
+        backdrop: f.backdrop,
         layers: [
             decode_layer(&f.background, w, h, "background")?,
             decode_layer(&f.midground, w, h, "midground")?,

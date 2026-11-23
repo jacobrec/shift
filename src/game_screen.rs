@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, BACKGROUND_PARALLAX, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -604,17 +604,15 @@ impl Screen for GameScreen {
         };
         let from_center = self.camera.target - room_center;
         let room_h_px = ws.room().map_or(0.0, |r| r.height as f32 * ppw);
-        let height_above_ground = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y;
-        let rise = height_above_ground - self.camera.offset.y / self.camera.zoom;
-        let max_rise = ws.world_height as f32 * ppw - sh / self.camera.zoom;
-        let climb = if max_rise > 0.0 { (rise / max_rise).clamp(0.0, 1.0) } else { 0.0 };
+        let rise = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y - self.camera.offset.y / self.camera.zoom;
         draw_backgrounds(
             &mut d,
             &ctx.textures,
+            ws.room().map_or("", |r| &r.backdrop),
             sw,
             sh,
             from_center.x,
-            climb,
+            rise,
             ws.season,
             ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
         );
@@ -630,9 +628,7 @@ impl Screen for GameScreen {
             let mut bg_shader = ctx.render_state.background_shader.borrow_mut();
             for v in &views {
                 let Some(cache) = v.cache else { continue };
-                let parallax_shift = (self.camera.target - center_of(v)) * (1.0 - BACKGROUND_PARALLAX);
-                let parallax_shift = Vector2::new((parallax_shift.x * self.camera.zoom).round(), (parallax_shift.y * self.camera.zoom).round()) / self.camera.zoom;
-                in_room(&mut d2, &self.camera, sw, sh, v.origin + parallax_shift, |d2, visible| {
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
                     let mut d_bg = d2.begin_shader_mode(&mut bg_shader);
                     draw_layer(&mut d_bg, cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);
                 });

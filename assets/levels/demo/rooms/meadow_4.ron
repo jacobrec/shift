@@ -2,6 +2,7 @@ Room(
     version: 1,
     width: 64,
     height: 30,
+    backdrop: "meadow",
     background: PerSeason(
         summer: Tiles(
             legend: {

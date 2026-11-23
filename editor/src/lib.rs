@@ -1,6 +1,6 @@
 use game::render::RoomRenderCache;
 use game::world::Checkpoint;
-use game::{TextureManager, WorldState, AUTOTILE_SHEETS, SINGLE_TILES};
+use game::{TextureManager, WorldState, AUTOTILE_SHEETS, BACKDROPS, SINGLE_TILES};
 use level_format::{
     delete_room_file, room_path, save_level, save_overview, save_room, validate_level, validate_room, Issue, Season,
     Severity, rename_room_file, Entity,

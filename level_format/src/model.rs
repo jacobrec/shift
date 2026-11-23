@@ -308,6 +308,7 @@ pub struct Room {
     pub height: i32,
     pub name: String,
     pub ambient: bool,
+    pub backdrop: String,
     pub layers: [Layered<TileGrid>; 4],
     pub entities: Layered<Vec<Entity>>,
 }
@@ -315,7 +316,7 @@ pub struct Room {
 impl Room {
     pub fn new(width: i32, height: i32) -> Self {
         let l = || Layered::Shared(TileGrid::new(width, height));
-        Room { width, height, name: String::new(), ambient: true, layers: [l(), l(), l(), l()], entities: Layered::Shared(Vec::new()) }
+        Room { width, height, name: String::new(), ambient: true, backdrop: String::new(), layers: [l(), l(), l(), l()], entities: Layered::Shared(Vec::new()) }
     }
     pub fn layer(&self, l: TileLayer) -> &Layered<TileGrid> {
         &self.layers[l.index()]

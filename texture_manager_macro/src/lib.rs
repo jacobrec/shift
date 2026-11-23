@@ -716,18 +716,24 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
         .chain(singles.iter().filter(|a| a.seasonal).map(|a| &a.id))
         .collect();
 
-    let background_fields = |season: &str| -> Vec<syn::Ident> {
-        let mut names: Vec<String> = root_node
-            .subfolders
-            .get("backgrounds")
-            .and_then(|n| n.subfolders.get(season))
-            .map(|n| n.textures.iter().map(|(field, _)| field.clone()).collect())
-            .unwrap_or_default();
-        names.sort_by(|a, b| b.cmp(a));
-        names.iter().map(|n| syn::Ident::new(n, proc_macro2::Span::call_site())).collect()
-    };
-    let summer_background_fields = background_fields("summer");
-    let winter_background_fields = background_fields("winter");
+    let mut backdrops: BTreeMap<String, [Vec<(usize, syn::Ident)>; 2]> = BTreeMap::new();
+    for (field, _) in root_node.subfolders.get("backgrounds").map(|n| n.textures.as_slice()).unwrap_or_default() {
+        let Some((stem, layer)) = field.rsplit_once("_l").and_then(|(s, n)| Some((s, n.parse().ok()?))) else { continue };
+        let (name, season) = split_season(stem);
+        let Some(season) = season else { continue };
+        let slot = usize::from(season == "winter");
+        backdrops.entry(name.to_owned()).or_default()[slot].push((layer, syn::Ident::new(field, proc_macro2::Span::call_site())));
+    }
+    let backdrop_names: Vec<&String> = backdrops.keys().collect();
+    let backdrop_arms = backdrops.iter().flat_map(|(name, seasons)| {
+        ["Summer", "Winter"].into_iter().zip(seasons).map(move |(season, layers)| {
+            let mut layers = layers.clone();
+            layers.sort_by_key(|l| l.0);
+            let season = syn::Ident::new(season, proc_macro2::Span::call_site());
+            let fields = layers.into_iter().map(|l| l.1);
+            quote! { (#name, texture_helpers::TileSeason::#season) => vec![#(&self.backgrounds.#fields),*], }
+        })
+    });
 
     let expanded = quote! {
         pub use texture_helpers::{
@@ -737,6 +743,8 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
         pub const AUTOTILE_SHEETS: &[texture_helpers::AutotileSheetInfo] = &[
             #(texture_helpers::AutotileSheetInfo { id: #ids, kind: #kinds }),*
         ];
+
+        pub const BACKDROPS: &[&str] = &[#(#backdrop_names),*];
 
         pub const SINGLE_TILES: &[&str] = &[#(#single_ids),*];
 
@@ -762,10 +770,10 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
                 ]
             }
 
-            pub fn background_layers_in(&self, season: texture_helpers::TileSeason) -> Vec<&Texture2D> {
-                match season {
-                    texture_helpers::TileSeason::Summer => vec![#(&self.backgrounds.summer.#summer_background_fields),*],
-                    texture_helpers::TileSeason::Winter => vec![#(&self.backgrounds.winter.#winter_background_fields),*],
+            pub fn backdrop_layers(&self, name: &str, season: texture_helpers::TileSeason) -> Vec<&Texture2D> {
+                match (name, season) {
+                    #(#backdrop_arms)*
+                    _ => Vec::new(),
                 }
             }
 

@@ -58,11 +58,12 @@ pub struct StartOptions {
     pub room: Option<String>,
     pub season: Option<Season>,
     pub at: Option<(f32, f32)>,
+    pub assist: bool,
     pub help: bool,
 }
 
 pub const USAGE: &str =
-    "usage: [--level <dir>] [--room <id>] [--season summer|winter] [--at x,y] [--help]";
+    "usage: [--level <dir>] [--room <id>] [--season summer|winter] [--at x,y] [--assist true|false] [--help]";
 
 impl Default for StartOptions {
     fn default() -> Self {
@@ -71,6 +72,7 @@ impl Default for StartOptions {
             room: None,
             season: None,
             at: None,
+            assist: false,
             help: false,
         }
     }
@@ -102,6 +104,9 @@ impl StartOptions {
                         Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
                     });
                     opts.at = Some(parsed.ok_or_else(|| format!("--at expects x,y, got \"{v}\""))?);
+                }
+                "--assist" => {
+                    opts.assist = value("--assist")?.parse().map_err(|_| "--assist must be true or false".to_owned())?
                 }
                 "--help" | "-h" => opts.help = true,
                 other => return Err(format!("unknown argument \"{other}\"")),
@@ -294,7 +299,7 @@ impl WorldState {
             collected_carrots: BTreeSet::new(),
             tvs_on: BTreeSet::new(),
             deaths: 0,
-            assist: false,
+            assist: opts.assist,
             speed: 1,
             assist_checkpoint: None,
             life: Life::Alive,
@@ -1131,6 +1136,7 @@ impl WorldState {
             self.render_cache = Some(cache);
             self.render_dirty = false;
         }
+        self.assist_checkpoint = None;
         self.set_checkpoint(pending.check_x, pending.check_y);
         let start = self.player.position();
         if pending.arrive_edge == Some(Edge::Bottom) {
