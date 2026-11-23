@@ -677,8 +677,12 @@ impl WorldState {
     }
 
     pub fn update(&mut self, dt: f32, controller: &mut Controller) {
+        let step = std::mem::take(&mut controller.speed_step);
         if let Some(speed) = controller.speed_key.take().filter(|_| self.assist) {
             self.speed = speed;
+        }
+        if self.assist {
+            self.speed = (self.speed as i32 + step).clamp(1, 8) as u32;
         }
         self.accumulator = (self.accumulator + dt / self.speed as f32).min(MAX_FRAME_TIME);
         while self.accumulator >= STEP {
