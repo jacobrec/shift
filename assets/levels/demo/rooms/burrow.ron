@@ -650,7 +650,7 @@ Room(
             id: "decoration_38",
             image: "tiles/decorations/picture_mountain",
             x: 25,
-            y: 13,
+            y: 12,
             w: 4,
             h: 3,
         ),
@@ -739,6 +739,14 @@ Room(
             y: 12,
             w: 1,
             h: 1,
+        ),
+        Decoration(
+            id: "decoration_19",
+            image: "tiles/decorations/table",
+            x: 24,
+            y: 8,
+            w: 6,
+            h: 3,
         ),
         Decoration(
             id: "decoration_01",

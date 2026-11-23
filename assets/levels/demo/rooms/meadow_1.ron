@@ -326,5 +326,15 @@ Room(
             w: 1,
             h: 1,
         ),
+        Birds(
+            id: "birds_01",
+            x: 36,
+            y: 5,
+        ),
+        Birds(
+            id: "birds_02",
+            x: 62,
+            y: 14,
+        ),
     ]),
 )
