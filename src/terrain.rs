@@ -211,10 +211,6 @@ impl Terrain {
         self.hits(rect, |x, y| self.solid_terrain_at(x, y) && self.flag(&self.slippery, x, y), |s| s.slippery)
     }
 
-    pub fn spiked(&self, rect: IRect) -> bool {
-        self.hits(rect, |x, y| self.spike_at(x, y), |_| false)
-    }
-
     pub fn solid_terrain_at(&self, x: i32, y: i32) -> bool {
         self.at(x, y) == Tile::Solid
     }

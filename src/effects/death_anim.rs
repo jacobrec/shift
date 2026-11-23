@@ -12,7 +12,7 @@ const DRAG: f32 = 2.5;
 const GRAVITY: f32 = 40.0;
 const FADE_START: f32 = 0.3;
 
-pub fn render_frames(rl: &mut RaylibHandle, thread: &RaylibThread, source: &Texture2D) -> Vec<Texture2D> {
+pub fn render_frames(rl: &mut RaylibHandle, thread: &RaylibThread, source: &Texture2D, momentum: Vector2) -> Vec<Texture2D> {
     let image = source.load_image().expect("idle frame readable");
     let size = image.width;
     let half = size as f32 / 2.0;
@@ -26,7 +26,7 @@ pub fn render_frames(rl: &mut RaylibHandle, thread: &RaylibThread, source: &Text
             let at = Vector2::new((i as i32 % size) as f32, (i as i32 / size) as f32);
             let angle = (at.y + 0.5 - half).atan2(at.x + 0.5 - half) + rng.random_range(-SPREAD..SPREAD);
             let speed = rng.random_range(MIN_SPEED..MAX_SPEED);
-            (at, *c, Vector2::new(angle.cos(), angle.sin() - LIFT) * speed)
+            (at, *c, Vector2::new(angle.cos(), angle.sin() - LIFT) * speed + momentum)
         })
         .collect();
     let canvas = size * CANVAS_SCALE;

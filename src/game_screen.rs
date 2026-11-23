@@ -1,4 +1,5 @@
 use crate::player::Player;
+use crate::effects::death_anim::render_frames;
 use crate::effects::{Layer, View};
 use crate::physics::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
@@ -71,16 +72,7 @@ fn smooth_camera_to_target(
     );
 }
 
-fn render_player(
-    d: &mut RaylibDrawHandle,
-    player: &Player,
-    position: Vector2,
-    textures: &crate::TextureManager,
-    shader: &mut Shader,
-    shader_locs: &ShaderLocs,
-    death_frame: Option<&Texture2D>,
-    debug_render: bool,
-) {
+fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager) -> &'a Texture2D {
     macro_rules! animate {
         ($frames:expr, $frame_length:expr) => {
             &$frames[(player.time / $frame_length) as usize % $frames.len()]
@@ -105,12 +97,8 @@ fn render_player(
         }
     }
 
-    let rotation = 0.0;
-
     let pt = &textures.player.bunny;
-    let texture = if let Some(frame) = death_frame {
-        frame
-    } else if player.is_sliding {
+    if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
         if player.is_walking() {
@@ -131,7 +119,23 @@ fn render_player(
             let i = intro_loop_frame(pt.jumping.len(), JUMPING_LOOP_START, player.air_time(), JUMPING_FRAME_LENGTH);
             &pt.jumping[i]
         }
-    };
+    }
+}
+
+fn render_player(
+    d: &mut RaylibDrawHandle,
+    player: &Player,
+    position: Vector2,
+    textures: &crate::TextureManager,
+    shader: &mut Shader,
+    shader_locs: &ShaderLocs,
+    death_frame: Option<&Texture2D>,
+    debug_render: bool,
+) {
+    let rotation = 0.0;
+
+    let pt = &textures.player.bunny;
+    let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures));
     let rw = 4.0;
     let rh = 4.0;
     let fudge_x = 0.0;
@@ -424,10 +428,18 @@ impl Screen for GameScreen {
     fn render(&mut self, rl: &mut RaylibHandle, thread: &RaylibThread, ctx: &Self::Context) {
         let sw = rl.get_screen_width() as f32;
         let sh = rl.get_screen_height() as f32;
+        let ws = &ctx.world_state;
+        if ws.death_frame().is_none() {
+            ctx.death_frames.borrow_mut().clear();
+        } else if ctx.death_frames.borrow().is_empty() {
+            let player = &ws.player;
+            let momentum = player.velocity * Vector2::new(player.facing_dir as f32, 1.0) * PIXELS_PER_TILE as f32;
+            *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures), momentum);
+        }
+        let death_frames = ctx.death_frames.borrow();
         let mut d = rl.begin_drawing(thread);
         d.clear_background(Color::new(12, 12, 18, 255));
 
-        let ws = &ctx.world_state;
         let ppw = pixels_per_world_unit();
         let pan = ws.pan();
         let mut views = Vec::new();
@@ -541,7 +553,7 @@ impl Screen for GameScreen {
                 &ctx.textures,
                 &mut shader,
                 &ctx.render_state.shader_locs,
-                ws.death_frame().map(|i| &ctx.death_frames[i]),
+                ws.death_frame().map(|i| &death_frames[i]).or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[i])),
                 ctx.debug_enabled,
             );
             for v in &views {
@@ -557,6 +569,16 @@ impl Screen for GameScreen {
 
         if ambient {
             self.ambient.draw(&mut d, &ctx.textures, &view, Layer::Front, ws.season);
+        }
+
+        if let Some(point) = ws.death_marker() {
+            let mut d2 = d.begin_mode2D(self.camera);
+            let mark = &ctx.textures.effects.death_x;
+            let px = ppw / PIXELS_PER_TILE as f32;
+            let size = Vector2::new(mark.width as f32, mark.height as f32) * px;
+            let at = (point * ppw - size / 2.0) / px;
+            let at = Vector2::new(at.x.round(), at.y.round()) * px;
+            d2.draw_texture_ex(mark, at, 0.0, px, Color::WHITE);
         }
 
         if ws.run_started {

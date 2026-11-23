@@ -206,7 +206,13 @@ pub struct WorldState {
     transition: Transition,
     flash: f32,
     life: Life,
+    death_point: Vector2,
     warned: HashSet<String>,
+}
+
+fn frame_at(t: f32, total: f32) -> usize {
+    let last = crate::effects::death_anim::FRAMES - 1;
+    ((t / total * last as f32) as usize).min(last)
 }
 
 fn rects_overlap(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
@@ -283,6 +289,7 @@ impl WorldState {
             tvs_on: BTreeSet::new(),
             deaths: 0,
             life: Life::Alive,
+            death_point: Vector2::zero(),
             play_time: 0.0,
             run_started: false,
             has_bowtie: opts.room.as_ref().is_some_and(|r| *r != room_start),
@@ -442,7 +449,7 @@ impl WorldState {
         self.terrain.keep_clouds_of(old);
         self.render_dirty = true;
         if self.player_overlaps_solid() {
-            self.die();
+            self.die(self.player.center());
         }
     }
 
@@ -534,9 +541,11 @@ impl WorldState {
         self.terrain.blocked(self.player.rect())
     }
 
-    fn player_overlaps_spike(&self) -> bool {
+    fn spike_contact(&self) -> Option<Vector2> {
         let rect = self.player.rect();
-        self.terrain.spiked(IRect::new(rect.pos[0] + 2, rect.pos[1] + 2, rect.size[0] - 4, rect.size[1] - 8))
+        let hurt = IRect::new(rect.pos[0] + 2, rect.pos[1] + 2, rect.size[0] - 4, rect.size[1] - 8);
+        let mut tile = hurt.tile_span(1).flat_map(|y| hurt.tile_span(0).map(move |x| (x, y)));
+        tile.find(|&(x, y)| self.terrain.spike_at(x, y)).map(|(x, y)| Vector2::new(x as f32 + 0.5, y as f32 + 0.5))
     }
 
     fn entity_game_rect(&self, e: &Entity) -> (f32, f32, f32, f32) {
@@ -545,17 +554,21 @@ impl WorldState {
         (x as f32, (rh - y - h) as f32, w as f32, h as f32)
     }
 
-    pub fn death_frame(&self) -> Option<usize> {
-        let last = crate::effects::death_anim::FRAMES - 1;
-        let at = |t: f32, total: f32| ((t / total * last as f32) as usize).min(last);
-        match self.life {
-            Life::Alive => None,
-            Life::Dying(t) => Some(at(t, DEATH_TIME)),
-            Life::Respawning(t) => Some(last - at(t, RESPAWN_TIME)),
-        }
+    pub fn death_marker(&self) -> Option<Vector2> {
+        self.death_frame().map(|_| self.death_point)
     }
 
-    pub fn die(&mut self) {
+    pub fn death_frame(&self) -> Option<usize> {
+        let Life::Dying(t) = self.life else { return None };
+        Some(frame_at(t, DEATH_TIME))
+    }
+
+    pub fn respawn_frame(&self) -> Option<usize> {
+        let Life::Respawning(t) = self.life else { return None };
+        Some(crate::effects::death_anim::FRAMES - 1 - frame_at(t, RESPAWN_TIME))
+    }
+
+    pub fn die(&mut self, point: Vector2) {
         if !matches!(self.life, Life::Alive) {
             return;
         }
@@ -563,6 +576,7 @@ impl WorldState {
         self.sfx.push(crate::audio::Sfx::Hurt);
         self.following_carrots.clear();
         self.life = Life::Dying(0.0);
+        self.death_point = point;
         self.flash = DEATH_FLASH_TIME;
     }
 
@@ -673,7 +687,7 @@ impl WorldState {
         }
 
         if self.terrain.step_clouds(&mut self.player) {
-            self.die();
+            self.die(self.player.center());
             return;
         }
 
@@ -748,8 +762,8 @@ impl WorldState {
             }
         }
 
-        if self.player_overlaps_spike() {
-            self.die();
+        if let Some(point) = self.spike_contact() {
+            self.die(point);
             return;
         }
 
@@ -763,7 +777,7 @@ impl WorldState {
         if !self.in_transition() {
             let rh = self.room().map_or(self.terrain.height(), |r| r.height) as f32;
             if self.player.position().y > rh {
-                self.die();
+                self.die(self.player.center());
             }
         }
     }
