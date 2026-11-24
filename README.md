@@ -23,11 +23,8 @@ month. Character is a bunny. Collectable "carrots"
 - Season transition effect (falling yellow red leaves, flowers and sun?)
 
 ### Mechanics
-- Thin one way platforms
 - Fixed path moving platforms
-- Assist mode (slow time, and checkpoints)
 - Hitbox tweaks: feels unfair (maybe octagon? Maybe pixel perfect)
-- Pause menu
 
 ### Level design
 - Finish forest
