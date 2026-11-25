@@ -123,14 +123,11 @@ impl Controller {
         }
         let pressed = |b| rl.is_gamepad_button_pressed(PAD, b);
         let down = |b| rl.is_gamepad_button_down(PAD, b);
-        let axis = |a| rl.get_gamepad_axis_movement(PAD, a);
-        let digital = |negative: bool, positive: bool, stick: f32| {
-            (positive || stick > STICK_DEADZONE) as i32 as f32 - (negative || stick < -STICK_DEADZONE) as i32 as f32
+        let stick = |a| {
+            let v = rl.get_gamepad_axis_movement(PAD, a);
+            ((v > STICK_DEADZONE) as i32 - (v < -STICK_DEADZONE) as i32) as f32
         };
-        let dir = Vector2::new(
-            digital(down(GAMEPAD_BUTTON_LEFT_FACE_LEFT), down(GAMEPAD_BUTTON_LEFT_FACE_RIGHT), axis(GamepadAxis::GAMEPAD_AXIS_LEFT_X)),
-            digital(down(GAMEPAD_BUTTON_LEFT_FACE_UP), down(GAMEPAD_BUTTON_LEFT_FACE_DOWN), axis(GamepadAxis::GAMEPAD_AXIS_LEFT_Y)),
-        );
+        let dir = Vector2::new(stick(GamepadAxis::GAMEPAD_AXIS_LEFT_X), stick(GamepadAxis::GAMEPAD_AXIS_LEFT_Y));
         let edge = |now: f32, was: f32| if now != was { now as i32 } else { 0 };
         let (side, step) = (edge(dir.x, self.pad_dir.x), edge(dir.y, self.pad_dir.y));
         self.pad_dir = dir;
@@ -143,14 +140,15 @@ impl Controller {
         self.menu_step = (self.menu_step + step).clamp(-1, 1);
         self.menu_side = (self.menu_side + side).clamp(-1, 1);
 
-        let jump = GAMEPAD_BUTTON_RIGHT_FACE_RIGHT;
-        self.jump_pressed |= pressed(jump);
-        self.jump_held |= down(jump);
-        self.confirm_pressed |= pressed(jump);
-        self.shift_pressed |= pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN) || pressed(GAMEPAD_BUTTON_RIGHT_FACE_UP);
-        self.checkpoint_pressed |= pressed(GAMEPAD_BUTTON_RIGHT_FACE_LEFT);
+        let jump = [GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, GAMEPAD_BUTTON_RIGHT_FACE_DOWN];
+        self.jump_pressed |= jump.iter().any(|b| pressed(*b));
+        self.jump_held |= jump.iter().any(|b| down(*b));
+        self.confirm_pressed |= jump.iter().any(|b| pressed(*b));
+        let season = [GAMEPAD_BUTTON_RIGHT_FACE_UP, GAMEPAD_BUTTON_RIGHT_FACE_LEFT, GAMEPAD_BUTTON_LEFT_TRIGGER_1, GAMEPAD_BUTTON_RIGHT_TRIGGER_1];
+        self.shift_pressed |= season.iter().any(|b| pressed(*b));
+        self.checkpoint_pressed |= pressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
         self.pause_pressed |= pressed(GAMEPAD_BUTTON_MIDDLE_RIGHT);
-        self.speed_step = pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1) as i32 - pressed(GAMEPAD_BUTTON_LEFT_TRIGGER_1) as i32;
+        self.speed_step = pressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT) as i32 - pressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT) as i32;
     }
 
     pub fn end_step(&mut self) {
