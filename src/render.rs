@@ -422,7 +422,7 @@ fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32
     let mut x = ((screen_w - iw) / 2.0 - pan_x).rem_euclid(iw) - iw;
     let src = Rectangle::new(0.0, 0.0, tw, th);
     while x < screen_w {
-        d.draw_texture_pro(tex, src, Rectangle::new(x.floor(), y.floor(), iw.ceil() + 1.0, ih.ceil()), Vector2::zero(), 0.0, Color::WHITE);
+        d.draw_texture_pro(tex, src, Rectangle::new(x.floor(), y.floor(), iw.ceil() + 1.0, ih.ceil()), Vector2::zero(), 0.0, Color::GRAY);
         x += iw;
     }
 }
