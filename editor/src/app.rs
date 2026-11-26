@@ -25,8 +25,7 @@ pub fn run() {
 
     let mut ctx = GameContext::with_options(&mut rl, &thread, &opts);
     ctx.world_state.has_double_jump = true;
-    let initial_screen: Box<dyn screen_manager::Screen<Context = GameContext>> = Box::new(GameScreen::new(&ctx));
-    let mut manager = ScreenManager::new(initial_screen, &mut ctx);
+    let mut manager = game(&mut ctx);
 
     macro_rules! env {
         () => {{
@@ -44,14 +43,10 @@ pub fn run() {
             if !in_editor {
                 editor.enter(&mut env!());
                 in_editor = true;
-                rl.set_exit_key(None);
             }
             if editor.request_quit() {
                 break;
             }
-        }
-        if manager.is_empty() {
-            break;
         }
 
         if in_editor {
@@ -59,17 +54,16 @@ pub fn run() {
                 Outcome::Stay => {}
                 Outcome::Play => {
                     in_editor = false;
-                    rl.set_exit_key(Some(KeyboardKey::KEY_ESCAPE));
+                    manager = game(&mut ctx);
                 }
                 Outcome::Quit => break,
             }
         } else {
             while rl.get_key_pressed().is_some() {}
             while rl.get_char_pressed().is_some() {}
-            if rl.is_key_pressed(KeyboardKey::KEY_GRAVE) {
+            if rl.is_key_pressed(KeyboardKey::KEY_GRAVE) || manager.is_empty() {
                 editor.enter(&mut env!());
                 in_editor = true;
-                rl.set_exit_key(None);
                 continue;
             }
             let dt = rl.get_frame_time();
@@ -79,4 +73,8 @@ pub fn run() {
             manager.render(&mut rl, &thread, &ctx);
         }
     }
+}
+
+fn game(ctx: &mut GameContext) -> ScreenManager<GameContext> {
+    ScreenManager::new(Box::new(GameScreen::new(ctx)), ctx)
 }

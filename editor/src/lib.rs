@@ -343,6 +343,8 @@ impl Editor {
         let same_room = env.ws.room_id == self.room_id;
         let test_spawn = self.test_spawn.clone().filter(|(room, ..)| *room == self.room_id && !from_cursor);
         env.ws.season = self.season;
+        env.ws.assist = true;
+        env.ws.assist_checkpoint = None;
         self.pasting = false;
         self.ov_open = false;
         if same_room && !from_cursor && test_spawn.is_none() {
