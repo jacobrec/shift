@@ -1,0 +1,10 @@
+[package]
+name = "platformer"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+lighting = ["dep:raylib"]
+
+[dependencies]
+raylib = { version = "5.5.1", optional = true }

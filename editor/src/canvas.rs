@@ -411,7 +411,7 @@ impl Editor {
                         let x = ((mx - grab.0).round() as i32).clamp(0, (rw - 2).max(0));
                         let y = ((my - grab.1).round() as i32).clamp(0, (rh - 2).max(0));
                         let p = &mut env.ws.player;
-                        *p = game::player::Player::new(x as f32, rh as f32 - y as f32 - p.size().y);
+                        *p = game::player::spawn(x as f32, rh as f32 - y as f32 - game::player::TileSpace::size(p).y);
                     }
                 } else {
                     self.drag = Drag::None;

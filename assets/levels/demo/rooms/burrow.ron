@@ -6,6 +6,7 @@ Room(
     background: Shared(Tiles(
         legend: {
             'd': Auto("tiles/dirt"),
+            's': Auto("tiles/stone"),
         },
         rows: [
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
@@ -30,11 +31,11 @@ Room(
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddsssddddd",
+            "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddsssddddd",
+            "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddsssddddd",
+            "dddddddddddddddddddddddddddddddddddddddddddddddssssssssssssddddd",
+            "ddddddddddddddddddddddddddddddddddddddddddddddddddsssssssssddddd",
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
             "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
@@ -399,7 +400,7 @@ Room(
             id: "decoration_27",
             image: "tiles/decorations/calendar",
             x: 47,
-            y: 6,
+            y: 7,
             w: 4,
             h: 4,
         ),

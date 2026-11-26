@@ -1,3 +1,4 @@
+use platformer::Input;
 use raylib::prelude::*;
 
 const SPEED_KEYS: [KeyboardKey; 8] = [
@@ -149,6 +150,16 @@ impl Controller {
         self.checkpoint_pressed |= pressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
         self.pause_pressed |= pressed(GAMEPAD_BUTTON_MIDDLE_RIGHT);
         self.speed_step = pressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT) as i32 - pressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT) as i32;
+    }
+
+    pub fn input(&self) -> Input {
+        Input {
+            move_x: self.input_dir.x as i32,
+            move_y: self.input_dir.y as i32,
+            jump_pressed: self.jump_pressed,
+            jump_held: self.jump_held,
+            ..Input::default()
+        }
     }
 
     pub fn end_step(&mut self) {

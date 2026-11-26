@@ -1,7 +1,7 @@
-use crate::player::Player;
+use crate::player::{Player, TileSpace};
 use crate::effects::death_anim::render_frames;
 use crate::effects::{Layer, View};
-use crate::physics::PIXELS_PER_TILE;
+use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
 use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
@@ -311,7 +311,7 @@ struct RoomView<'a> {
 
 fn player_center_px(ctx: &GameContext) -> (f32, f32) {
     let ws = &ctx.world_state;
-    let position = ws.player.render_position(ws.alpha());
+    let position = ws.player.position_at(ws.alpha());
     (position.x * pixels_per_world_unit(), position.y * pixels_per_world_unit())
 }
 
@@ -580,7 +580,7 @@ impl Screen for GameScreen {
             ctx.death_frames.borrow_mut().clear();
         } else if ctx.death_frames.borrow().is_empty() {
             let player = &ws.player;
-            let momentum = player.velocity * Vector2::new(player.facing_dir as f32, 1.0) * PIXELS_PER_TILE as f32;
+            let momentum = Vector2::new(player.velocity.x * player.facing_dir as f32, player.velocity.y);
             *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures), momentum);
         }
         let death_frames = ctx.death_frames.borrow();
@@ -684,7 +684,7 @@ impl Screen for GameScreen {
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
             }
-            let player_at = ws.player.render_position(ws.alpha());
+            let player_at = ws.player.position_at(ws.alpha());
             let player_at = match &pan {
                 Some(p) => player_at + (p.player_end - player_at) * p.eased(),
                 None => player_at,

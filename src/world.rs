@@ -1,8 +1,8 @@
 use crate::controller::Controller;
-use crate::physics::{IRect, STEP};
-use crate::player::{Jump, Player};
+use crate::player::{spawn, Player, TileSpace};
 use crate::render::RoomRenderCache;
-use crate::terrain::Terrain;
+use crate::terrain::{Surface, Terrain, PIXELS_PER_TILE};
+use platformer::{Collision, Event, IRect, Input, Jump, Vec2, STEP};
 use crate::{format_issue, load_tile_overrides, tileset_infos, TextureManager};
 use level_format::{
     along_edge_len, arrival_rect, exit_edge, load_level, validate_level, Edge, Entity, LevelData,
@@ -20,9 +20,8 @@ const PAN_TIME: f32 = 0.6;
 const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const MAX_FRAME_TIME: f32 = 0.25;
-const STEP_SOUND_INTERVAL: f32 = 0.4;
-const LAND_SOUND_MIN_SPEED: f32 = 1.0;
-const ARRIVE_RISE_SPEED: f32 = 11.0;
+const LAND_SOUND_MIN_SPEED: f32 = 8.0;
+const ARRIVE_RISE_SPEED: f32 = 88.0;
 const DEATH_FLASH_TIME: f32 = 0.4;
 const HINT_TIME: f32 = 6.0;
 const HINT_FADE_TIME: f32 = 1.0;
@@ -31,8 +30,8 @@ const RESPAWN_TIME: f32 = 0.5;
 const JUMPSHROOM_REGROW_TIME: f32 = 5.0;
 const CARROT_FOLLOW_GAP: f32 = 1.3;
 const CARROT_FOLLOW_RATE: f32 = 12.0;
-const BOUNCE_SPEED: f32 = 30.0;
-const BOUNCE_VERTICAL_SPEED: f32 = 42.0;
+const BOUNCE_SPEED: f32 = 240.0;
+const BOUNCE_VERTICAL_SPEED: f32 = 336.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
 const WALL_BURST_PARTICLES: usize = 10;
 const ICE_WALL_BURST_PARTICLES: usize = 4;
@@ -213,7 +212,6 @@ pub struct WorldState {
     hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
 
     accumulator: f32,
-    step_sound_timer: f32,
     transition: Transition,
     flash: f32,
     life: Life,
@@ -288,7 +286,7 @@ impl WorldState {
 
         let room_start = data.level.start_room.clone();
         let mut world = WorldState {
-            player: Player::new(0.0, 0.0),
+            player: spawn(0.0, 0.0),
             terrain: Terrain::empty(0, 0),
             level: data,
             overrides,
@@ -325,7 +323,6 @@ impl WorldState {
             bounce_anim: None,
             hideshroom_timers: std::collections::BTreeMap::new(),
             accumulator: 0.0,
-            step_sound_timer: 0.0,
             transition: Transition::None,
             flash: 0.0,
             warned: HashSet::new(),
@@ -514,7 +511,7 @@ impl WorldState {
         self.rebuild_terrain();
         self.render_dirty = true;
         self.camera_snap = true;
-        self.player = Player::new(x, h - y - 2.0);
+        self.player = spawn(x, h - y - 2.0);
         let center = self.player.center();
         for c in &mut self.following_carrots {
             c.pos = center;
@@ -594,8 +591,7 @@ impl WorldState {
     fn spike_contact(&self) -> Option<Vector2> {
         let rect = self.player.rect();
         let hurt = IRect::new(rect.pos[0] + 2, rect.pos[1] + 2, rect.size[0] - 4, rect.size[1] - 8);
-        let mut tile = hurt.tile_span(1).flat_map(|y| hurt.tile_span(0).map(move |x| (x, y)));
-        tile.find(|&(x, y)| self.terrain.spike_at(x, y)).map(|(x, y)| Vector2::new(x as f32 + 0.5, y as f32 + 0.5))
+        hurt.tiles(PIXELS_PER_TILE).find(|&(x, y)| self.terrain.spike_at(x, y)).map(|(x, y)| Vector2::new(x as f32 + 0.5, y as f32 + 0.5))
     }
 
     fn entity_game_rect(&self, e: &Entity) -> (f32, f32, f32, f32) {
@@ -772,7 +768,7 @@ impl WorldState {
             self.shift_season();
         }
 
-        let standing = self.player.on_ground && self.player.velocity == Vector2::zero() && self.terrain.firm(self.player.rect().shifted(1, 1));
+        let standing = self.player.on_ground && self.player.velocity == Vec2::ZERO && self.terrain.firm(self.player.rect().shifted(1, 1));
         if controller.checkpoint_pressed && self.assist && !self.in_transition() && standing {
             self.place_assist_checkpoint();
         }
@@ -795,53 +791,20 @@ impl WorldState {
         if fridge {
             self.toggle_assist();
         }
-        let mut input = controller.clone();
+        let mut input = controller.input();
         input.jump_pressed &= tv.is_none() && !fridge;
+        if let Transition::Arriving { edge, .. } = &self.transition {
+            let move_x = match edge {
+                Some(Edge::Left) => 1,
+                Some(Edge::Right) => -1,
+                _ => 0,
+            };
+            input = Input { move_x, ..Input::default() };
+        }
         self.player.max_air_jumps = if self.has_double_jump { crate::player::MAX_AIR_JUMPS } else { 0 };
         let pre_v = self.player.velocity;
-        let was_on_ground = self.player.on_ground;
-        let jump = if let Transition::Arriving { edge, .. } = &self.transition {
-            let mut auto = Controller::new();
-            match edge {
-                Some(Edge::Left) => auto.input_dir.x = 1.0,
-                Some(Edge::Right) => auto.input_dir.x = -1.0,
-                _ => {}
-            }
-            self.player.update(&self.terrain, &auto)
-        } else {
-            self.player.update(&self.terrain, &input)
-        };
-
-        if jump.is_some() {
-            self.sfx.push(crate::audio::Sfx::Jump);
-        }
-
-        if !was_on_ground && self.player.on_ground && pre_v.y > LAND_SOUND_MIN_SPEED {
-            self.sfx.push(crate::audio::Sfx::Land);
-        }
-
-        if self.player.is_walking() {
-            self.step_sound_timer -= dt;
-            if self.step_sound_timer <= 0.0 {
-                self.step_sound_timer = STEP_SOUND_INTERVAL;
-                self.sfx.push(crate::audio::Sfx::Step);
-            }
-        } else {
-            self.step_sound_timer = 0.0;
-        }
-
-        if let Some(Jump::Wall { side, slippery }) = jump {
-            self.spawn_wall_burst(side, slippery);
-        }
-
-        if jump == Some(Jump::Air) {
-            let p = &self.player;
-            let feet = p.center() + Vector2::new(0.0, p.size().y / 2.0);
-            let color = match self.season {
-                Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
-                Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
-            };
-            self.spawn_effect(crate::effects::DustPuff::new(feet, color, 1.0, crate::effects::dust_puff::LIFETIME, crate::effects::dust_puff::PARTICLES));
+        for event in self.player.update(&self.terrain, input) {
+            self.on_player_event(event);
         }
 
         if let Transition::Arriving { t, edge, start } = &mut self.transition {
@@ -875,6 +838,32 @@ impl WorldState {
                 self.die(self.player.center());
             }
         }
+    }
+
+    fn on_player_event(&mut self, event: Event<Surface>) {
+        match event {
+            Event::Jumped { kind, surface } => {
+                self.sfx.push(crate::audio::Sfx::Jump);
+                match kind {
+                    Jump::Wall { side } => self.spawn_wall_burst(side, surface == Some(Surface::Ice)),
+                    Jump::Air => self.spawn_air_puff(),
+                    _ => {}
+                }
+            }
+            Event::Landed { speed, .. } if speed > LAND_SOUND_MIN_SPEED => self.sfx.push(crate::audio::Sfx::Land),
+            Event::Stepped { .. } => self.sfx.push(crate::audio::Sfx::Step),
+            _ => {}
+        }
+    }
+
+    fn spawn_air_puff(&mut self) {
+        let p = &self.player;
+        let feet = p.center() + Vector2::new(0.0, p.size().y / 2.0);
+        let color = match self.season {
+            Season::Summer => raylib::prelude::Color::new(235, 225, 200, 230),
+            Season::Winter => raylib::prelude::Color::new(238, 244, 252, 230),
+        };
+        self.spawn_effect(crate::effects::DustPuff::new(feet, color, 1.0, crate::effects::dust_puff::LIFETIME, crate::effects::dust_puff::PARTICLES));
     }
 
     fn touch_entities(&mut self) {
@@ -973,7 +962,7 @@ impl WorldState {
         let player_center = Vector2::new(pr.0 + pr.2 / 2.0, pr.1 + pr.3 / 2.0);
         let away = player_center - center;
         let dir = if away.length() > 0.001 { away.normalized() } else { Vector2::new(0.0, -1.0) };
-        self.player.launch(Vector2::new(dir.x * BOUNCE_SPEED, dir.y * BOUNCE_VERTICAL_SPEED));
+        self.player.launch(Vec2::new(dir.x * BOUNCE_SPEED, dir.y * BOUNCE_VERTICAL_SPEED));
         self.bounce_cooldown = BOUNCE_COOLDOWN;
         self.sfx.push(crate::audio::Sfx::Jump);
         if hides {
@@ -990,7 +979,7 @@ impl WorldState {
         }
     }
 
-    fn check_exits(&mut self, controller: &Controller, pre_v: Vector2) {
+    fn check_exits(&mut self, controller: &Controller, pre_v: Vec2) {
         let Some(room) = self.room() else { return };
         let (rw, rh) = (room.width, room.height);
         let p = &self.player;

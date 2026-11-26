@@ -13,6 +13,7 @@ texture_helpers = { path = "texture_helpers" }
 screen_manager = { path = "screen_manager" }
 
 level_format = { path = "level_format" }
+platformer = { path = "platformer" }
 rand = "0.10.3"
 
 [workspace]
