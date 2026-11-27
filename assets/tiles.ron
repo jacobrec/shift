@@ -1,9 +1,7 @@
 {
     "tiles/spikes": (behavior: Spike),
-    "tiles/thorns": (behavior: Spike),
-    "tiles/thorns_variant": (behavior: Spike),
-    "tiles/icicles": (behavior: Spike),
-    "tiles/icicles_variant": (behavior: Spike),
+    "tiles/omnispikes": (behavior: Spike),
+    "tiles/omnispikes_variant": (behavior: Spike),
     "tiles/platform": (behavior: Platform),
     "tiles/ice": (slippery: true),
     "tiles/snow": (soft: true),

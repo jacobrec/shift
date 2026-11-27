@@ -51,7 +51,7 @@ Room(
                 '&': Rotated("tiles/spikes", 0, 0, 2),
                 'g': Auto("tiles/grass"),
                 'l': Auto("tiles/leaf"),
-                't': Auto("tiles/thorns"),
+                't': Auto("tiles/omnispikes"),
             },
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",

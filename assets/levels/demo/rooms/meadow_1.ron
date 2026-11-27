@@ -89,10 +89,10 @@ Room(
     midground: PerSeason(
         summer: Tiles(
             legend: {
-                'T': Auto("tiles/thorns_variant"),
+                'T': Auto("tiles/omnispikes_variant"),
                 'g': Auto("tiles/grass"),
                 'l': Auto("tiles/leaf"),
-                't': Auto("tiles/thorns"),
+                't': Auto("tiles/omnispikes"),
             },
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
@@ -131,8 +131,8 @@ Room(
         ),
         winter: Tiles(
             legend: {
-                '#': Auto("tiles/icicles_variant"),
-                'I': Auto("tiles/icicles"),
+                '#': Auto("tiles/omnispikes_variant"),
+                'I': Auto("tiles/omnispikes"),
                 'g': Auto("tiles/grass"),
                 'i': Auto("tiles/ice"),
                 's': Auto("tiles/snow"),

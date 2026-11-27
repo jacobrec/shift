@@ -242,7 +242,7 @@ pub fn tileset_color(id: &str, season: Season) -> Color {
         ("tiles/leaf", _) => Color::new(59, 125, 79, 255),
         ("tiles/snow", _) => Color::new(223, 224, 232, 255),
         ("tiles/stone", _) => Color::new(59, 32, 39, 255),
-        ("tiles/thorns", _) => Color::new(47, 87, 83, 255),
+        ("tiles/omnispikes", Season::Summer) => Color::new(47, 87, 83, 255),
         ("tiles/tree", _) => Color::new(171, 81, 48, 255),
         _ => Color::new(150, 140, 130, 255),
     }
