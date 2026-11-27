@@ -249,7 +249,7 @@ Room(
             y: 62,
             w: 1,
             h: 3,
-            to_room: "meadow_6",
+            to_room: "forest_prelude",
             to_exit: "exit_02",
         ),
         Exit(
