@@ -614,22 +614,18 @@ impl Screen for GameScreen {
         if let Some(p) = &pan {
             views.push(RoomView { id: p.room_id, room: p.room, cache: ws.pan_cache.as_ref(), origin: p.offset * ppw, current: false });
         }
-        let center_of = |v: &RoomView| v.origin + Vector2::new(v.room.width as f32, v.room.height as f32) * ppw / 2.0;
-        let room_center = match (views.first(), views.get(1), &pan) {
-            (Some(a), Some(b), Some(p)) => center_of(a) + (center_of(b) - center_of(a)) * p.eased(),
-            (Some(a), ..) => center_of(a),
-            _ => Vector2::zero(),
-        };
-        let from_center = self.camera.target - room_center;
+        let backdrop = ws.room().map_or("", |r| &r.backdrop);
+        let new_backdrop = pan.as_ref().filter(|p| p.room.backdrop != backdrop);
+        let backdrop_fade = new_backdrop.map_or(0.0, |p| 1.0 - (2.0 * p.progress - 1.0).abs());
         let room_h_px = ws.room().map_or(0.0, |r| r.height as f32 * ppw);
         let rise = (ws.room_ground_offset() as f32 * ppw + room_h_px) - self.camera.target.y - self.camera.offset.y / self.camera.zoom;
         draw_backgrounds(
             &mut d,
             &ctx.textures,
-            ws.room().map_or("", |r| &r.backdrop),
+            new_backdrop.filter(|p| p.progress > 0.5).map_or(backdrop, |p| &p.room.backdrop),
             sw,
             sh,
-            from_center.x,
+            self.camera.target.x + self.origin.x,
             rise,
             ws.season,
             ppw / texture_helpers::TILE_SIZE as f32 * self.camera.zoom,
@@ -773,7 +769,7 @@ impl Screen for GameScreen {
             d.draw_text(name, x, y, size, Color::new(255, 255, 255, a));
         }
 
-        let fade = ws.fade_alpha();
+        let fade = ws.fade_alpha().max(backdrop_fade);
         if fade > 0.0 {
             d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, (fade * 255.0) as u8));
         }
