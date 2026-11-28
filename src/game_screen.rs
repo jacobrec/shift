@@ -45,7 +45,7 @@ impl PauseAction {
 }
 
 fn pause_rows(ws: &crate::world::WorldState) -> Vec<Vec<PauseAction>> {
-    let assist_rows = [(1..=8).map(PauseAction::Speed).collect(), vec![PauseAction::ClearCheckpoint]];
+    let assist_rows = [[1, 2, 3, 4, 6, 8].into_iter().map(PauseAction::Speed).collect(), vec![PauseAction::ClearCheckpoint]];
     let in_burrow = ws.room_id == ws.level.level.start_room;
     std::iter::once(vec![PauseAction::Continue])
         .chain(ws.assist.then_some(assist_rows).into_iter().flatten())
