@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -448,7 +448,7 @@ fn draw_lantern_glow(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView
         if !image.ends_with("/firefly_jar") {
             continue;
         }
-        let phase = (x * 7 + y * 13) as f32;
+        let phase = decoration_phase(*x, *y) as f32;
         let flicker = 0.9 + 0.05 * (t * 11.0 + phase).sin() + 0.05 * (t * 27.3 + phase * 1.7).sin();
         let (cx, cy) = ((*x as f32 + *w as f32 / 2.0) * ppw, (view.room.height as f32 - *y as f32 - *h as f32 / 2.0) * ppw);
         let glow = Color::new(LANTERN_GLOW.r, LANTERN_GLOW.g, LANTERN_GLOW.b, (LANTERN_GLOW.a as f32 * flicker) as u8);
@@ -460,10 +460,12 @@ fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView)
     let ws = &ctx.world_state;
     let room = view.room;
     let ppw = pixels_per_world_unit();
+    let frame = anim_frame();
     for e in room.entities.get(ws.season) {
         let Entity::Decoration { image, x, y, w, h, .. } = e else { continue };
         let (px, py) = (*x as f32 * ppw, (room.height - y - h) as f32 * ppw);
-        draw_decoration_px(d, &ctx.textures, image, ws.season, px, py, *w as f32 * ppw, *h as f32 * ppw, 255);
+        let phase = decoration_phase(*x, *y).unsigned_abs() as usize;
+        draw_decoration_px(d, &ctx.textures, image, ws.season, frame.wrapping_add(phase), px, py, *w as f32 * ppw, *h as f32 * ppw, 255);
     }
 }
 

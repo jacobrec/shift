@@ -428,18 +428,23 @@ fn draw_background_layer(d: &mut impl RaylibDraw, tex: &Texture2D, screen_w: f32
     }
 }
 
+pub fn decoration_phase(x: i32, y: i32) -> i32 {
+    x * 7 + y * 13
+}
+
 pub fn draw_decoration_px(
     d: &mut impl RaylibDraw,
     textures: &TextureManager,
     image: &str,
     season: Season,
+    frame: usize,
     x: f32,
     y: f32,
     w: f32,
     h: f32,
     alpha: u8,
 ) {
-    let Some(tex) = textures.single_tile_in(image, tile_season(season)) else { return };
+    let Some(tex) = textures.single_tile_frame_in(image, tile_season(season), frame) else { return };
     d.draw_texture_pro(
         tex,
         Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),

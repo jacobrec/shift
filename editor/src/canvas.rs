@@ -962,7 +962,19 @@ impl Editor {
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
                 }
                 Entity::Decoration { image, .. } => {
-                    game::render::draw_decoration_px(d, env.textures, image, self.season, r.x, r.y, r.width, r.height, a);
+                    let phase = game::render::decoration_phase(x, y).unsigned_abs() as usize;
+                    game::render::draw_decoration_px(
+                        d,
+                        env.textures,
+                        image,
+                        self.season,
+                        game::render::anim_frame().wrapping_add(phase),
+                        r.x,
+                        r.y,
+                        r.width,
+                        r.height,
+                        a,
+                    );
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::WHITE, a / 3));
                 }
                 Entity::Spawn { .. } => {
