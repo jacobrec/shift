@@ -410,7 +410,8 @@ pub fn draw_backgrounds(
     let layers = textures.backdrop_layers(backdrop, tile_season(season));
     for (i, tex) in layers.iter().enumerate() {
         let f = background_parallax(i, layers.len());
-        draw_background_layer(d, tex, screen_w, screen_h, from_center_x * f, rise * f, pixel_scale);
+        let fx = if i == 0 { 0.0 } else { f };
+        draw_background_layer(d, tex, screen_w, screen_h, from_center_x * fx, rise * f, pixel_scale);
     }
 }
 
