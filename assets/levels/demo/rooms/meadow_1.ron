@@ -263,8 +263,8 @@ Room(
             y: 3,
             w: 2,
             h: 1,
-            to_room: "burrow",
-            to_exit: "exit_01",
+            to_room: "",
+            to_exit: "",
         ),
         Carrot(
             id: "carrot_01",
