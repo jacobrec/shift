@@ -17,6 +17,9 @@ pub enum Sfx {
 }
 
 pub struct SfxBank {
+    audio: &'static RaylibAudio,
+    volume: f32,
+    unmuted_volume: f32,
     jump: Sound<'static>,
     hurt: Sound<'static>,
     pickup: Sound<'static>,
@@ -40,11 +43,35 @@ impl SfxBank {
         step_files.sort();
         let steps = step_files.iter().map(|name| load(&format!("steps/{}", name.trim_end_matches(".wav")), STEP_VOLUME)).collect();
         SfxBank {
+            audio,
+            volume: 1.0,
+            unmuted_volume: 1.0,
             jump: load("jump", JUMP_VOLUME),
             hurt: load("hurt", HURT_VOLUME),
             pickup: load("pickup", PICKUP_VOLUME),
             steps,
             land: load("landing", LAND_VOLUME),
+        }
+    }
+
+    pub fn volume(&self) -> f32 {
+        self.volume
+    }
+
+    pub fn set_volume(&mut self, volume: f32) {
+        let volume = volume.clamp(0.0, 1.0);
+        self.volume = volume;
+        if volume > 0.0 {
+            self.unmuted_volume = volume;
+        }
+        self.audio.set_master_volume(volume);
+    }
+
+    pub fn toggle_mute(&mut self) {
+        if self.volume > 0.0 {
+            self.set_volume(0.0);
+        } else {
+            self.set_volume(self.unmuted_volume);
         }
     }
 

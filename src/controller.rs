@@ -30,6 +30,7 @@ pub struct Controller {
     pub menu_step: i32,
     pub menu_side: i32,
     pub click: bool,
+    pub mouse_down: bool,
     pub mouse: Vector2,
     pub input_dir: Vector2,
     pub raycast_direction: Vector2,
@@ -51,6 +52,7 @@ impl Controller {
             menu_step: 0,
             menu_side: 0,
             click: false,
+            mouse_down: false,
             mouse: Vector2::zero(),
             input_dir: Vector2::zero(),
             raycast_direction: Vector2::zero(),
@@ -80,6 +82,7 @@ impl Controller {
         self.menu_step = pressed(&[KeyboardKey::KEY_DOWN, KeyboardKey::KEY_S]) as i32 - pressed(&[KeyboardKey::KEY_UP, KeyboardKey::KEY_W]) as i32;
         self.menu_side = pressed(&[KeyboardKey::KEY_RIGHT, KeyboardKey::KEY_D]) as i32 - pressed(&[KeyboardKey::KEY_LEFT, KeyboardKey::KEY_A]) as i32;
         self.click = rl.is_mouse_button_pressed(MouseButton::MOUSE_BUTTON_LEFT);
+        self.mouse_down = rl.is_mouse_button_down(MouseButton::MOUSE_BUTTON_LEFT);
         self.mouse = rl.get_mouse_position();
 
         self.input_dir = Vector2::new(0.0, 0.0);

@@ -19,6 +19,11 @@ const BUTTON_TEXT_SIZE: i32 = 36;
 const SPEED_TEXT_SIZE: i32 = 28;
 const BUTTON_TEXT_HOVER: Color = Color::new(33, 24, 27, 255);
 const SPEED_ACTIVE: Color = Color::new(240, 181, 65, 255);
+const VOLUME_ICON_SIZE: f32 = 48.0;
+const VOLUME_ICON_GAP: f32 = 16.0;
+const VOLUME_KNOB_RADIUS: f32 = 12.0;
+const VOLUME_BAR_HEIGHT: f32 = 4.0;
+const VOLUME_BOTTOM_MARGIN: f32 = 40.0;
 const LANTERN_GLOW: Color = Color::new(190, 240, 120, 90);
 const LANTERN_GLOW_RADIUS: f32 = 4.0;
 
@@ -68,7 +73,53 @@ fn pause_buttons(rows: &[Vec<PauseAction>], sw: f32, sh: f32) -> Vec<Vec<Rectang
         .collect()
 }
 
-fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: f32, sh: f32, selected: (usize, usize)) {
+struct VolumeSliderLayout {
+    icon: Rectangle,
+    track_x0: f32,
+    track_x1: f32,
+    center_y: f32,
+    hit_rect: Rectangle,
+}
+
+fn volume_slider_layout(sw: f32, sh: f32) -> VolumeSliderLayout {
+    let left = (sw - BUTTON_SIZE.x) / 2.0;
+    let center_y = sh - VOLUME_BOTTOM_MARGIN - VOLUME_ICON_SIZE / 2.0;
+    let icon = Rectangle::new(left, center_y - VOLUME_ICON_SIZE / 2.0, VOLUME_ICON_SIZE, VOLUME_ICON_SIZE);
+    let track_x0 = left + VOLUME_ICON_SIZE + VOLUME_ICON_GAP + VOLUME_KNOB_RADIUS;
+    let track_x1 = left + BUTTON_SIZE.x - VOLUME_KNOB_RADIUS;
+    let hit_pad = 16.0;
+    let hit_rect = Rectangle::new(
+        track_x0 - VOLUME_KNOB_RADIUS,
+        center_y - hit_pad,
+        (track_x1 - track_x0) + VOLUME_KNOB_RADIUS * 2.0,
+        hit_pad * 2.0,
+    );
+    VolumeSliderLayout { icon, track_x0, track_x1, center_y, hit_rect }
+}
+
+fn draw_volume_slider(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, volume: f32, sw: f32, sh: f32) {
+    let layout = volume_slider_layout(sw, sh);
+    let icon = if volume > 0.0 { &textures.ui.musicOn } else { &textures.ui.musicOff };
+    let src = Rectangle::new(0.0, 0.0, icon.width as f32, icon.height as f32);
+    d.draw_texture_pro(icon, src, layout.icon, Vector2::zero(), 0.0, Color::WHITE);
+
+    let knob_x = layout.track_x0 + volume * (layout.track_x1 - layout.track_x0);
+    d.draw_line_ex(
+        Vector2::new(layout.track_x0, layout.center_y),
+        Vector2::new(knob_x, layout.center_y),
+        VOLUME_BAR_HEIGHT,
+        Color::WHITE,
+    );
+    d.draw_line_ex(
+        Vector2::new(knob_x, layout.center_y),
+        Vector2::new(layout.track_x1, layout.center_y),
+        VOLUME_BAR_HEIGHT,
+        Color::new(255, 255, 255, 100),
+    );
+    d.draw_circle_v(Vector2::new(knob_x, layout.center_y), VOLUME_KNOB_RADIUS, Color::WHITE);
+}
+
+fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: f32, sh: f32, selected: (usize, usize), volume: f32) {
     d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 160));
     draw_hud(d, textures, ws, sw as i32);
     let rows = pause_rows(ws);
@@ -93,6 +144,7 @@ fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, w
             d.draw_text(&label, x, y, size, if hovered { BUTTON_TEXT_HOVER } else { tint });
         }
     }
+    draw_volume_slider(d, textures, volume, sw, sh);
 }
 
 const DEFAULT_SPRITE_PALLETTE: &[f32; 4] = &[172.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0];
@@ -296,6 +348,7 @@ pub struct GameScreen {
     screen_height: f32,
     pause: Option<(usize, usize)>,
     pause_mouse: Vector2,
+    volume_dragging: bool,
     ambient: crate::effects::Ambient,
     pan_from: Option<Vector2>,
     pan_offset: Vector2,
@@ -351,6 +404,7 @@ impl GameScreen {
             room_id: ctx.world_state.room_id.clone(),
             pause: None,
             pause_mouse: Vector2::zero(),
+            volume_dragging: false,
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -505,8 +559,25 @@ fn draw_hud(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &cra
 
 impl GameScreen {
     fn update_pause(&mut self, (row, col): (usize, usize), ctx: &mut GameContext) -> ScreenCommand<GameContext> {
-        let ws = &mut ctx.world_state;
         let c = &ctx.controller;
+        let slider = volume_slider_layout(self.screen_width, self.screen_height);
+        if !c.mouse_down {
+            self.volume_dragging = false;
+        }
+        if c.click && slider.icon.check_collision_point_rec(c.mouse) {
+            ctx.sfx.toggle_mute();
+            return ScreenCommand::None;
+        }
+        if c.click && slider.hit_rect.check_collision_point_rec(c.mouse) {
+            self.volume_dragging = true;
+        }
+        if self.volume_dragging {
+            let t = (c.mouse.x - slider.track_x0) / (slider.track_x1 - slider.track_x0);
+            ctx.sfx.set_volume(t);
+            return ScreenCommand::None;
+        }
+
+        let ws = &mut ctx.world_state;
         let rows = pause_rows(ws);
         let buttons = pause_buttons(&rows, self.screen_width, self.screen_height);
         let new_row = (row.min(rows.len() - 1) as i32 + c.menu_step).rem_euclid(rows.len() as i32) as usize;
@@ -548,6 +619,7 @@ impl Screen for GameScreen {
         if ctx.controller.pause_pressed {
             self.pause = if self.pause.is_some() { None } else { Some((0, 0)) };
             self.pause_mouse = ctx.controller.mouse;
+            self.volume_dragging = false;
             ctx.controller.end_step();
         }
         if let Some(selected) = self.pause {
@@ -781,7 +853,7 @@ impl Screen for GameScreen {
         }
 
         if let Some(selected) = self.pause {
-            draw_pause_menu(&mut d, &ctx.textures, ws, sw, sh, selected);
+            draw_pause_menu(&mut d, &ctx.textures, ws, sw, sh, selected, ctx.sfx.volume());
         }
 
         if ctx.debug_enabled {
