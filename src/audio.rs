@@ -6,6 +6,7 @@ const HURT_VOLUME: f32 = 1.0;
 const PICKUP_VOLUME: f32 = 1.0;
 const STEP_VOLUME: f32 = 0.1;
 const LAND_VOLUME: f32 = 1.0;
+const RESPAWN_VOLUME: f32 = 1.0;
 
 #[derive(Clone, Copy)]
 pub enum Sfx {
@@ -14,6 +15,7 @@ pub enum Sfx {
     Pickup,
     Step,
     Land,
+    Respawn,
 }
 
 pub struct SfxBank {
@@ -25,6 +27,7 @@ pub struct SfxBank {
     pickup: Sound<'static>,
     steps: Vec<Sound<'static>>,
     land: Sound<'static>,
+    respawn: Sound<'static>,
 }
 
 impl SfxBank {
@@ -51,6 +54,7 @@ impl SfxBank {
             pickup: load("pickup", PICKUP_VOLUME),
             steps,
             land: load("landing", LAND_VOLUME),
+            respawn: load("respawn", RESPAWN_VOLUME),
         }
     }
 
@@ -81,6 +85,7 @@ impl SfxBank {
             Sfx::Hurt => self.hurt.play(),
             Sfx::Pickup => self.pickup.play(),
             Sfx::Land => self.land.play(),
+            Sfx::Respawn => self.respawn.play(),
             Sfx::Step => self.steps[rand::rng().random_range(0..self.steps.len())].play(),
         }
     }

@@ -779,10 +779,15 @@ impl WorldState {
             }
         }
 
+        let respawn_sound_offset = 0.5;
         match &mut self.life {
             Life::Alive => {}
             Life::Dying(t) => {
+                let prev = *t;
                 *t += dt;
+                if prev < respawn_sound_offset && *t >= respawn_sound_offset {
+                    self.sfx.push(crate::audio::Sfx::Respawn);
+                }
                 if *t >= DEATH_TIME {
                     self.respawn();
                 }
