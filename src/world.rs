@@ -610,6 +610,7 @@ impl WorldState {
             self.reload_current_room();
             self.flocks = flocks;
             self.frog_groups = frog_groups;
+            self.sfx.push(crate::audio::Sfx::Season);
         }
     }
 
