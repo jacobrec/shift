@@ -211,6 +211,7 @@ pub struct WorldState {
     pub effects: Vec<Box<dyn crate::effects::Effect>>,
     pub sfx: Vec<crate::audio::Sfx>,
     pub flocks: Vec<crate::effects::BirdFlock>,
+    pub frog_groups: Vec<crate::effects::FrogGroup>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
     hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
@@ -323,6 +324,7 @@ impl WorldState {
             effects: Vec::new(),
             sfx: Vec::new(),
             flocks: Vec::new(),
+            frog_groups: Vec::new(),
             bounce_cooldown: 0.0,
             bounce_anim: None,
             hideshroom_timers: std::collections::BTreeMap::new(),
@@ -548,8 +550,10 @@ impl WorldState {
         if self.season != season {
             self.season = season;
             let flocks = std::mem::take(&mut self.flocks);
+            let frog_groups = std::mem::take(&mut self.frog_groups);
             self.reload_current_room();
             self.flocks = flocks;
+            self.frog_groups = frog_groups;
         }
     }
 
@@ -596,6 +600,21 @@ impl WorldState {
                 .iter()
                 .filter_map(|e| match e {
                     Entity::Birds { x, y, .. } => Some(crate::effects::BirdFlock::new(
+                        Vector2::new(*x as f32 + 0.5, (room.height - y) as f32),
+                        &self.terrain,
+                    )),
+                    _ => None,
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        self.frog_groups = match self.level.rooms.get(&self.room_id) {
+            Some(room) => room
+                .entities
+                .get(self.season)
+                .iter()
+                .filter_map(|e| match e {
+                    Entity::Frogs { x, y, .. } => Some(crate::effects::FrogGroup::new(
                         Vector2::new(*x as f32 + 0.5, (room.height - y) as f32),
                         &self.terrain,
                     )),
@@ -737,6 +756,10 @@ impl WorldState {
             flock.update(dt, player_center, &self.terrain);
         }
         self.flocks.retain(|f| !f.gone());
+        for group in &mut self.frog_groups {
+            group.update(dt, player_center, &self.terrain);
+        }
+        self.frog_groups.retain(|g| !g.gone());
         if let Some((_, t)) = &mut self.bounce_anim {
             *t += dt;
             if *t >= BOUNCE_ANIM_TIME {

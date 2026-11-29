@@ -945,6 +945,16 @@ impl Editor {
                     }
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(80, 140, 220, 255), a));
                 }
+                Entity::Frogs { .. } => {
+                    let tex = &env.textures.entities.frog[0];
+                    let src = Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32);
+                    let size = r.width * 2.0;
+                    for k in 0..2 {
+                        let frog = rect(r.x + r.width * (k as f32 * 0.6 - 0.8), r.y + r.height - size, size, size);
+                        d.draw_texture_pro(tex, src, frog, Vector2::zero(), 0.0, Color::new(255, 255, 255, a));
+                    }
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(80, 190, 110, 255), a));
+                }
                 Entity::Bounceshroom { rotation, .. } => {
                     game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));

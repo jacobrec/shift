@@ -208,6 +208,7 @@ pub enum Entity {
     Jumpshroom { id: String, x: i32, y: i32 },
     Decoration { id: String, image: String, x: i32, y: i32, w: i32, h: i32 },
     Birds { id: String, x: i32, y: i32 },
+    Frogs { id: String, x: i32, y: i32 },
     Bounceshroom {
         id: String,
         x: i32,
@@ -241,6 +242,7 @@ impl Entity {
             | Entity::Bounceshroom { id, .. }
             | Entity::Hideshroom { id, .. }
             | Entity::Birds { id, .. }
+            | Entity::Frogs { id, .. }
             | Entity::Cloud { id, .. }
             | Entity::Chair { id, .. }
             | Entity::Bed { id, .. }
@@ -259,6 +261,7 @@ impl Entity {
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Hideshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
+            | Entity::Frogs { x, y, .. }
             | Entity::Cloud { x, y, .. }
             | Entity::Chair { x, y, .. }
             | Entity::Bed { x, y, .. }
@@ -277,6 +280,7 @@ impl Entity {
             | Entity::Bounceshroom { x, y, .. }
             | Entity::Hideshroom { x, y, .. }
             | Entity::Birds { x, y, .. }
+            | Entity::Frogs { x, y, .. }
             | Entity::Cloud { x, y, .. }
             | Entity::Chair { x, y, .. }
             | Entity::Bed { x, y, .. }
@@ -294,7 +298,7 @@ impl Entity {
             Entity::Chair { .. } => CHAIR_TILES,
             Entity::Bed { .. } => BED_TILES,
             Entity::Tv { .. } => TV_TILES,
-            Entity::Carrot { .. } | Entity::Jumpshroom { .. } | Entity::Birds { .. } => (1, 1),
+            Entity::Carrot { .. } | Entity::Jumpshroom { .. } | Entity::Birds { .. } | Entity::Frogs { .. } => (1, 1),
             Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }
     }

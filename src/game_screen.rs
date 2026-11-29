@@ -780,6 +780,9 @@ impl Screen for GameScreen {
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
             }
+            for group in &ws.frog_groups {
+                group.draw(&mut d2, &ctx.textures, ppw);
+            }
             let player_at = ws.player.position_at(ws.alpha());
             let player_at = match &pan {
                 Some(p) => player_at + (p.player_end - player_at) * p.eased(),

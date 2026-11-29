@@ -41,7 +41,7 @@ pub struct BirdFlock {
     birds: Vec<Bird>,
 }
 
-fn find_ground(terrain: &Terrain, x: f32, from_y: f32, up: i32, down: i32) -> Option<f32> {
+pub(super) fn find_ground(terrain: &Terrain, x: f32, from_y: f32, up: i32, down: i32) -> Option<f32> {
     let col = x.floor() as i32;
     let row = from_y.round() as i32;
     (row - up..=row + down)

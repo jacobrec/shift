@@ -381,6 +381,10 @@ impl Editor {
                     let tex = &env.textures.entities.bird_idle;
                     d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), ir, Vector2::zero(), 0.0, Color::WHITE);
                 }
+                EntityKind::Frogs => {
+                    let tex = &env.textures.entities.frog[0];
+                    d.draw_texture_pro(tex, Rectangle::new(4.0, 8.0, 8.0, 8.0), ir, Vector2::zero(), 0.0, Color::WHITE);
+                }
                 EntityKind::Cloud => game::render::draw_cloud_px(d, env.textures, ir.x, ir.y + ir.height / 4.0, ir.width, ir.height / 2.0, 255),
                 EntityKind::Chair => game::render::draw_chair_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Bed => game::render::draw_bed_px(d, env.textures, ir.x, ir.y + ir.height * 0.3, ir.width, ir.height * 0.4, 255),

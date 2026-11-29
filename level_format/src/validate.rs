@@ -213,6 +213,16 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         ));
                     }
                 }
+                Entity::Frogs { id, .. } => {
+                    if !is_solid(room, season, overrides, x, y - 1) {
+                        out.push(issue(
+                            Severity::Warning,
+                            rid,
+                            format!("frogs \"{id}\" have no ground below them{st}"),
+                            Some((x, y)),
+                        ));
+                    }
+                }
                 Entity::Bounceshroom { id, .. } | Entity::Hideshroom { id, .. } => {
                     if rect_solid(room, season, overrides, e.rect()).is_some() {
                         out.push(issue(
