@@ -2,7 +2,7 @@ Room(
     version: 1,
     width: 36,
     height: 50,
-    name: "Waterfall",
+    backdrop: "waterfall",
     background: PerSeason(
         summer: Tiles(
             legend: {
@@ -509,10 +509,6 @@ Room(
             interval: 5.0,
             speed: 2.0,
         ),
-        Frogs(
-            id: "frogs_02",
-            x: 15,
-            y: 5,
         Cloud(
             id: "cloud_02",
             x: 22,
@@ -520,6 +516,21 @@ Room(
             direction: 0,
             interval: 20.0,
             speed: 0.1,
+        ),
+        Frogs(
+            id: "frogs_01",
+            x: 17,
+            y: 5,
+        ),
+        Frogs(
+            id: "frogs_02",
+            x: 25,
+            y: 5,
+        ),
+        Frogs(
+            id: "frogs_03",
+            x: 24,
+            y: 28,
         ),
     ]),
 )

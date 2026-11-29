@@ -3,6 +3,7 @@ Room(
     width: 36,
     height: 30,
     name: "The Waterfalls",
+    backdrop: "waterfall",
     background: Shared(Tiles(
         legend: {
             't': Auto("tiles/tree"),
