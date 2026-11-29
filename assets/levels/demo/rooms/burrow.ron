@@ -2,6 +2,7 @@ Room(
     version: 1,
     width: 64,
     height: 32,
+    name: "The Burrow",
     ambient: false,
     background: Shared(Tiles(
         legend: {

@@ -2,6 +2,7 @@ Room(
     version: 1,
     width: 62,
     height: 32,
+    name: "The Meadow",
     backdrop: "meadow",
     background: PerSeason(
         summer: Tiles(
