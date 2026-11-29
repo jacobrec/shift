@@ -76,6 +76,7 @@ pub struct GameContext {
     pub respawn_frames: Vec<Texture2D>,
     pub death_frames: RefCell<Vec<Texture2D>>,
     pub sfx: audio::SfxBank,
+    pub music: audio::MusicPlayer,
     pub render_state: GameRenderState,
     pub controller: Controller,
     pub world_state: WorldState,
@@ -127,11 +128,15 @@ impl GameContext {
             .unwrap_or_else(|e| panic!("Cannot start level {}: {e}", opts.level_dir.display()));
         world_state.ensure_render_cache(&textures);
 
+        let audio: &'static RaylibAudio = Box::leak(Box::new(RaylibAudio::init_audio_device().expect("audio device")));
+        let mut music = audio::MusicPlayer::load(audio);
+        music.begin();
         GameContext {
             textures,
             respawn_frames,
             death_frames: RefCell::new(Vec::new()),
-            sfx: audio::SfxBank::load(),
+            sfx: audio::SfxBank::load(audio),
+            music: music,
             render_state: GameRenderState {
                 player_shader: RefCell::new(player_shader),
                 background_shader: RefCell::new(background_shader),

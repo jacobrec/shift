@@ -41,10 +41,47 @@ pub struct MusicPlayer {
     winter: Music<'static>,
 }
 
+impl MusicPlayer {
+    pub fn load(audio: &'static RaylibAudio) -> Self {
+        let summer = audio.new_music("assets/sfx/summer.mp3").expect("Summer song");
+        let winter = audio.new_music("assets/sfx/winter.mp3").expect("winter song");
+        Self {
+            volume: 1.0,
+            unmuted_volume: 1.0,
+            in_summer: false,
+            summer,
+            winter,
+        }
+    }
+
+    pub fn begin(&mut self) {
+        self.summer.looping = true;
+        self.winter.looping = true;
+        self.summer.set_volume(0.0);
+        self.winter.set_volume(self.volume);
+        self.summer.play_stream();
+        self.winter.play_stream();
+    }
+
+    pub fn update(&self) {
+        self.winter.update_stream();
+        self.summer.update_stream();
+    }
+
+    pub fn season(&mut self) {
+        self.in_summer = !self.in_summer;
+        if self.in_summer {
+            self.summer.set_volume(0.0);
+            self.winter.set_volume(self.volume);
+        } else {
+            self.summer.set_volume(self.volume);
+            self.winter.set_volume(0.0);
+        }
+    }
+}
 
 impl SfxBank {
-    pub fn load() -> Self {
-        let audio: &'static RaylibAudio = Box::leak(Box::new(RaylibAudio::init_audio_device().expect("audio device")));
+    pub fn load(audio: &'static RaylibAudio) -> Self {
         let load = |name: &str, volume: f32| {
             let sound = audio.new_sound(&format!("assets/sfx/{name}.wav")).expect("sound");
             sound.set_volume(volume);

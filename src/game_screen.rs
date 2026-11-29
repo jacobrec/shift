@@ -637,6 +637,7 @@ impl Screen for GameScreen {
     type Context = GameContext;
 
     fn update(&mut self, dt: f32, ctx: &mut Self::Context) -> ScreenCommand<Self::Context> {
+        ctx.music.update();
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
         if ctx.updating && ctx.world_state.run_started {
             ctx.world_state.play_time += dt;
@@ -656,7 +657,15 @@ impl Screen for GameScreen {
             ctx.world_state.update(dt, &mut ctx.controller);
         }
         ctx.world_state.ensure_render_cache(&ctx.textures);
-        ctx.world_state.sfx.drain(..).for_each(|s| ctx.sfx.play(s));
+        ctx.world_state.sfx.drain(..).for_each(|s| {
+            match s {
+                crate::audio::Sfx::Season => {
+                    ctx.sfx.play(s);
+                    ctx.music.season()
+                },
+                _ => ctx.sfx.play(s)
+            }
+        });
         self.ambient.update(dt, ctx.world_state.season);
 
         let ppw = pixels_per_world_unit();
