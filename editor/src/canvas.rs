@@ -4,7 +4,7 @@ use super::ui::{self, contains, rect, text, AMBER, WINTER_BLUE};
 use super::*;
 use game::pixels_per_world_unit;
 use super::tile_ops::{self, TileBox};
-use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_door_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
+use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_hole_back_px, draw_hole_front_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
 use level_format::{arrival_rect, direction_vector, BED_TILES, CHAIR_TILES, CLOUD_TILES, TV_TILES, Cell, Entity, Room, TileLayer, Trigger};
 
 pub const ZOOMS: [f32; 6] = [8.0, 16.0, 24.0, 32.0, 48.0, 64.0];
@@ -1007,7 +1007,8 @@ impl Editor {
                 Entity::Exit { trigger, to_room, to_exit, .. } => {
                     let base = if *trigger == Trigger::Edge { CYAN } else { ORANGE };
                     if *trigger == Trigger::Door {
-                        draw_door_px(d, env.textures, r.x, r.y, r.width, r.height, a);
+                        draw_hole_back_px(d, env.textures, r.x, r.y, r.width, r.height, a);
+                        draw_hole_front_px(d, env.textures, r.x, r.y, r.width, r.height, a);
                     }
                     d.draw_rectangle_rec(r, fade(base, (a as u32 * 80 / 255) as u8));
                     let link = ops::link_status(&env.ws.level, &self.room_id, e, self.season);

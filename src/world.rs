@@ -17,6 +17,10 @@ pub const DEFAULT_LEVEL_DIR: &str = "assets/levels/demo";
 const FADE_OUT_TIME: f32 = 0.15;
 const FADE_IN_TIME: f32 = 0.3;
 const PAN_TIME: f32 = 0.6;
+const DOOR_IN_TIME: f32 = 0.5;
+const DOOR_OUT_TIME: f32 = 0.45;
+const DOOR_HOP: f32 = 0.3;
+const DOOR_CLEARANCE: f32 = 1.75;
 const ARRIVE_WALK_DISTANCE: f32 = 1.5;
 const ARRIVE_MAX_TIME: f32 = 0.5;
 const MAX_FRAME_TIME: f32 = 0.25;
@@ -139,6 +143,7 @@ struct PendingArrival {
     check_x: f32,
     check_y: f32,
     arrive_edge: Option<Edge>,
+    arrive_hole: Option<Vector2>,
     pan: Option<Vector2>,
 }
 
@@ -152,8 +157,20 @@ enum Life {
 #[derive(Debug, Clone)]
 enum Transition {
     None,
-    Leaving { t: f32, pending: PendingArrival },
-    Arriving { t: f32, edge: Option<Edge>, start: Vector2 },
+    Leaving { t: f32, pending: PendingArrival, door: Option<Vector2> },
+    Arriving { t: f32, edge: Option<Edge>, start: Vector2, door: Option<Vector2> },
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PlayerVisual {
+    pub offset: Vector2,
+    pub behind_terrain: bool,
+}
+
+impl Default for PlayerVisual {
+    fn default() -> Self {
+        PlayerVisual { offset: Vector2::zero(), behind_terrain: false }
+    }
 }
 
 pub struct Pan<'a> {
@@ -235,6 +252,14 @@ fn rects_overlap(a: (f32, f32, f32, f32), b: (f32, f32, f32, f32)) -> bool {
 
 fn overlap_len(a0: f32, a1: f32, b0: f32, b1: f32) -> f32 {
     a1.min(b1) - a0.max(b0)
+}
+
+fn hole_center(room_height: i32, exit: &Entity) -> Vector2 {
+    let (x, y, w, h) = exit.rect();
+    Vector2::new(
+        x as f32 + w as f32 / 2.0,
+        (room_height - y - h) as f32 + h as f32 / 2.0,
+    )
 }
 
 impl WorldState {
@@ -500,8 +525,10 @@ impl WorldState {
         match &self.transition {
             Transition::None => 0.0,
             Transition::Leaving { pending, .. } if pending.pan.is_some() => 0.0,
+            Transition::Leaving { door: Some(_), .. } => 0.0,
             Transition::Leaving { t, .. } => (t / FADE_OUT_TIME).clamp(0.0, 1.0),
             Transition::Arriving { edge: Some(_), .. } => 0.0,
+            Transition::Arriving { door: Some(_), .. } => 0.0,
             Transition::Arriving { t, .. } => (1.0 - t / FADE_IN_TIME).clamp(0.0, 1.0),
         }
     }
@@ -512,6 +539,35 @@ impl WorldState {
 
     pub fn in_transition(&self) -> bool {
         !matches!(self.transition, Transition::None)
+    }
+
+    pub fn player_visual(&self) -> PlayerVisual {
+        let center = self.player.center();
+        let hole_visual = |hole: Vector2, progress: f32, entering: bool| {
+            let x = hole.x - center.x;
+            let depth = (hole.y - center.y) + DOOR_CLEARANCE;
+            let (eased, hop) = if entering {
+                let eased = progress * progress * (3.0 - 2.0 * progress);
+                (eased, (progress * std::f32::consts::PI).sin() * DOOR_HOP * (1.0 - progress))
+            } else {
+                let eased = 1.0 - (1.0 - progress).powi(3);
+                (eased, (progress * std::f32::consts::PI).sin() * DOOR_HOP * progress)
+            };
+            let t = if entering { eased } else { 1.0 - eased };
+            PlayerVisual {
+                offset: Vector2::new(x * t, depth * t - hop),
+                behind_terrain: true,
+            }
+        };
+        match &self.transition {
+            Transition::Leaving { t, door: Some(hole), .. } => {
+                hole_visual(*hole, (t / DOOR_IN_TIME).clamp(0.0, 1.0), true)
+            }
+            Transition::Arriving { t, door: Some(hole), .. } => {
+                hole_visual(*hole, (t / DOOR_OUT_TIME).clamp(0.0, 1.0), false)
+            }
+            _ => PlayerVisual::default(),
+        }
     }
 
     pub fn reload_current_room(&mut self) {
@@ -562,7 +618,7 @@ impl WorldState {
     }
 
     pub fn pan(&self) -> Option<Pan<'_>> {
-        let Transition::Leaving { t, pending } = &self.transition else { return None };
+        let Transition::Leaving { t, pending, .. } = &self.transition else { return None };
         let offset = pending.pan?;
         let room = self.level.rooms.get(&pending.room)?;
         let end = Vector2::new(pending.x, room.height as f32 - pending.y - 2.0) + offset;
@@ -802,10 +858,24 @@ impl WorldState {
             }
         }
 
-        if let Transition::Leaving { t, pending } = &mut self.transition {
+        if let Transition::Leaving { t, pending, door } = &mut self.transition {
             *t += dt;
-            if *t >= if pending.pan.is_some() { PAN_TIME } else { FADE_OUT_TIME } {
+            let duration = if pending.pan.is_some() {
+                PAN_TIME
+            } else if door.is_some() {
+                DOOR_IN_TIME
+            } else {
+                FADE_OUT_TIME
+            };
+            if *t >= duration {
                 self.finish_leaving();
+            }
+            return;
+        }
+        if let Transition::Arriving { t, door: Some(_), .. } = &mut self.transition {
+            *t += dt;
+            if *t >= DOOR_OUT_TIME {
+                self.transition = Transition::None;
             }
             return;
         }
@@ -854,7 +924,7 @@ impl WorldState {
             self.on_player_event(event);
         }
 
-        if let Transition::Arriving { t, edge, start } = &mut self.transition {
+        if let Transition::Arriving { t, edge, start, .. } = &mut self.transition {
             *t += dt;
             let moved = (self.player.position() - *start).length();
             let done = match edge {
@@ -1109,6 +1179,11 @@ impl WorldState {
             Entity::Exit { trigger, .. } => *trigger,
             _ => Trigger::Door,
         };
+        let door_in = if *trigger == Trigger::Door {
+            self.room().map(|room| hole_center(room.height, exit))
+        } else {
+            None
+        };
         let mut pending = PendingArrival {
             room: to_room.clone(),
             x: ax as f32,
@@ -1116,6 +1191,7 @@ impl WorldState {
             check_x: ax as f32,
             check_y: ay as f32,
             arrive_edge: None,
+            arrive_hole: (target_trigger == Trigger::Door).then(|| hole_center(th, target)),
             pan: None,
         };
 
@@ -1165,7 +1241,7 @@ impl WorldState {
         }
 
         self.pan_cache = None;
-        self.transition = Transition::Leaving { t: 0.0, pending };
+        self.transition = Transition::Leaving { t: 0.0, pending, door: door_in };
     }
 
     fn finish_leaving(&mut self) {
@@ -1186,7 +1262,7 @@ impl WorldState {
         if pending.arrive_edge == Some(Edge::Bottom) {
             self.player.velocity.y = -ARRIVE_RISE_SPEED;
         }
-        self.transition = Transition::Arriving { t: 0.0, edge: pending.arrive_edge, start };
+        self.transition = Transition::Arriving { t: 0.0, edge: pending.arrive_edge, start, door: pending.arrive_hole };
     }
 }
 
@@ -1227,5 +1303,51 @@ mod tests {
         assert!(stopped_before_sleep, "player should wait 2s after stopping before sleeping");
         assert!(slept, "player should sleep after 2s stopped on bed");
         assert!(ws.on_bed());
+    }
+
+    #[test]
+    fn door_hole_animation_sinks_and_emerges() {
+        let mut ws = WorldState::new(&StartOptions {
+            level_dir: DEFAULT_LEVEL_DIR.into(),
+            room: Some("meadow_4".into()),
+            at: Some((60.0, 25.0)),
+            ..Default::default()
+        })
+        .expect("demo level loads");
+        let mut controller = Controller::new();
+        controller.up_pressed = true;
+        ws.update(platformer::STEP, &mut controller);
+        assert!(matches!(ws.transition, Transition::Leaving { door: Some(_), .. }));
+
+        for _ in 0..10 {
+            ws.update(platformer::STEP, &mut controller);
+        }
+        let sinking = ws.player_visual();
+        assert!(sinking.behind_terrain, "player should be drawn behind the hole while entering");
+        assert!(sinking.offset.y > 0.0, "player should move down into the hole");
+
+        let mut emerged = false;
+        for _ in 0..60 {
+            ws.update(platformer::STEP, &mut controller);
+            if matches!(ws.transition, Transition::Arriving { door: Some(_), .. }) {
+                emerged = true;
+                break;
+            }
+        }
+        assert!(emerged, "door should arrive at the target hole");
+        let rising = ws.player_visual();
+        assert!(rising.behind_terrain, "player should be drawn behind the hole while emerging");
+        assert!(rising.offset.y > 0.0, "player should start below the destination hole");
+
+        for _ in 0..60 {
+            ws.update(platformer::STEP, &mut controller);
+            if matches!(ws.transition, Transition::None) {
+                break;
+            }
+        }
+        assert!(matches!(ws.transition, Transition::None));
+        let done = ws.player_visual();
+        assert!(!done.behind_terrain);
+        assert_eq!(done.offset, Vector2::zero());
     }
 }

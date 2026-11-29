@@ -589,14 +589,21 @@ pub fn draw_checkpoint_px(d: &mut impl RaylibDraw, x: f32, y: f32, w: f32, h: f3
     );
 }
 
-pub fn draw_door_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
-    let hole = &textures.entities.hole;
+fn draw_hole_px(d: &mut impl RaylibDraw, texture: &Texture2D, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
     d.draw_texture_pro(
-        hole,
-        Rectangle::new(0.0, 0.0, hole.width as f32, hole.height as f32),
+        texture,
+        Rectangle::new(0.0, 0.0, texture.width as f32, texture.height as f32),
         Rectangle::new(x, y, w, h),
         Vector2::zero(),
         0.0,
         with_alpha(Color::WHITE, alpha),
     );
+}
+
+pub fn draw_hole_back_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    draw_hole_px(d, &textures.entities.hole, x, y, w, h, alpha);
+}
+
+pub fn draw_hole_front_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    draw_hole_px(d, &textures.entities.hole_front, x, y, w, h, alpha);
 }

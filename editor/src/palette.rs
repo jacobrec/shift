@@ -2,7 +2,7 @@ use super::layout::PALETTE;
 use super::ops::{EntityKind, LayerSel};
 use super::ui::{self, rect, text, TEXT, TEXT_DIM};
 use super::*;
-use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_px, draw_jumpshroom_px, draw_door_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
+use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_px, draw_jumpshroom_px, draw_hole_back_px, draw_hole_front_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
 use level_format::{behavior_of, Behavior, Cell, TileGrid, TileLayer};
 
 const SEARCH_ID: u32 = 1001;
@@ -374,7 +374,8 @@ impl Editor {
                     d.draw_rectangle_lines_ex(ir, 2.0, Color::new(0, 200, 220, 255));
                 }
                 EntityKind::DoorExit => {
-                    draw_door_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255);
+                    draw_hole_back_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255);
+                    draw_hole_front_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255);
                     d.draw_rectangle_lines_ex(ir, 2.0, Color::new(255, 140, 0, 255));
                 }
                 EntityKind::Birds => {

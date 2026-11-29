@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_hole_back_px, draw_hole_front_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -444,6 +444,9 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
         d.draw_texture_ex(flag, at, 0.0, unit, Color::WHITE);
     }
     for e in room.entities.get(ws.season) {
+        if matches!(e, Entity::Exit { trigger: Trigger::Door, .. }) {
+            continue;
+        }
         if (view.current && ws.chair_occupied(e)) != front {
             continue;
         }
@@ -462,9 +465,6 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
-            Entity::Exit { trigger: Trigger::Door, .. } => {
-                draw_door_px(d, &ctx.textures, px, py, pw, ph, 255);
-            }
             Entity::Bounceshroom { rotation, .. } if ws.season == Season::Winter => {
                 draw_iceshroom_px(d, &ctx.textures, *rotation, px, py, pw, ph, 255);
             }
@@ -489,8 +489,26 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
     }
 }
 
-fn draw_clouds(d: &mut impl RaylibDraw, ctx: &GameContext) {
-    let per_px = pixels_per_world_unit() / PIXELS_PER_TILE as f32;
+fn draw_holes(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, front: bool) {
+    let ws = &ctx.world_state;
+    let ppw = pixels_per_world_unit();
+    for e in view.room.entities.get(ws.season) {
+        let Entity::Exit { trigger: Trigger::Door, .. } = e else { continue };
+        let (x, y, w, h) = e.rect();
+        let (px, py) = (x as f32 * ppw, (view.room.height - y - h) as f32 * ppw);
+        let (pw, ph) = (w as f32 * ppw, h as f32 * ppw);
+        if front {
+            draw_hole_front_px(d, &ctx.textures, px, py, pw, ph, 255);
+        } else {
+            draw_hole_back_px(d, &ctx.textures, px, py, pw, ph, 255);
+        }
+        if ctx.debug_enabled && !front {
+            d.draw_rectangle_lines(px as i32, py as i32, pw as i32, ph as i32, Color::new(255, 0, 255, 255));
+        }
+    }
+}
+
+fn draw_clouds(d: &mut impl RaylibDraw, ctx: &GameContext) {    let per_px = pixels_per_world_unit() / PIXELS_PER_TILE as f32;
     let (ox, oy) = CLOUD_SPRITE_OFFSET_PX;
     let (w, h) = (CLOUD_TILES.0 as f32 * pixels_per_world_unit(), CLOUD_TILES.1 as f32 * pixels_per_world_unit());
     for solid in ctx.world_state.terrain.solids.iter().filter(|s| s.one_way) {
@@ -760,6 +778,35 @@ impl Screen for GameScreen {
             for effect in &ws.effects {
                 effect.draw(&mut d2, ppw);
             }
+            let visual = ws.player_visual();
+            let player_at = ws.player.position_at(ws.alpha());
+            let player_at = match &pan {
+                Some(p) => player_at + (p.player_end - player_at) * p.eased(),
+                None => player_at,
+            } + visual.offset;
+            let death_frame = ws
+                .death_frame()
+                .map(|i| &death_frames[i])
+                .or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[i]));
+            let draw_player = |d2: &mut RaylibMode2D<RaylibDrawHandle>, shader: &mut Shader| {
+                render_player(
+                    d2,
+                    &ws.player,
+                    player_at,
+                    &ctx.textures,
+                    shader,
+                    &ctx.render_state.shader_locs,
+                    death_frame,
+                    ws.player_sleeping(),
+                    ctx.debug_enabled,
+                );
+            };
+            for v in &views {
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_holes(d2, ctx, v, false));
+            }
+            if visual.behind_terrain {
+                draw_player(&mut d2, &mut shader);
+            }
             for v in &views {
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
                     draw_entities(d2, ctx, v, false);
@@ -783,22 +830,12 @@ impl Screen for GameScreen {
             for group in &ws.frog_groups {
                 group.draw(&mut d2, &ctx.textures, ppw);
             }
-            let player_at = ws.player.position_at(ws.alpha());
-            let player_at = match &pan {
-                Some(p) => player_at + (p.player_end - player_at) * p.eased(),
-                None => player_at,
-            };
-            render_player(
-                &mut d2,
-                &ws.player,
-                player_at,
-                &ctx.textures,
-                &mut shader,
-                &ctx.render_state.shader_locs,
-                ws.death_frame().map(|i| &death_frames[i]).or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[i])),
-                ws.player_sleeping(),
-                ctx.debug_enabled,
-            );
+            for v in &views {
+                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_holes(d2, ctx, v, true));
+            }
+            if !visual.behind_terrain {
+                draw_player(&mut d2, &mut shader);
+            }
             for v in &views {
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_entities(d2, ctx, v, true));
             }
