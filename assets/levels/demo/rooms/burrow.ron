@@ -498,6 +498,11 @@ Room(
                 w: 4,
                 h: 3,
             ),
+            Bed(
+                id: "bed_02",
+                x: 10,
+                y: 5,
+            ),
         ],
         winter: [
             Spawn(
