@@ -696,9 +696,6 @@ impl WorldState {
     fn step(&mut self, controller: &Controller) {
         let dt = STEP;
         self.run_started |= self.room_id != self.level.level.start_room;
-        if self.run_started {
-            self.play_time += dt;
-        }
         self.jumpshroom_timers.retain(|_, t| {
             *t -= dt;
             *t > 0.0

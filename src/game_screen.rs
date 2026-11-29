@@ -615,6 +615,9 @@ impl Screen for GameScreen {
 
     fn update(&mut self, dt: f32, ctx: &mut Self::Context) -> ScreenCommand<Self::Context> {
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
+        if ctx.updating && ctx.world_state.run_started {
+            ctx.world_state.play_time += dt;
+        }
 
         if ctx.controller.pause_pressed {
             self.pause = if self.pause.is_some() { None } else { Some((0, 0)) };
@@ -810,10 +813,6 @@ impl Screen for GameScreen {
             let at = (point * ppw - size / 2.0) / px;
             let at = Vector2::new(at.x.round(), at.y.round()) * px;
             d2.draw_texture_ex(mark, at, 0.0, px, Color::WHITE);
-        }
-
-        if ws.run_started && self.pause.is_none() {
-            draw_hud(&mut d, &ctx.textures, ws, sw as i32);
         }
 
         if let Some((_, on)) = ws.tv_prompt() {
