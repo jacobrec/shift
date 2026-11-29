@@ -383,6 +383,7 @@ impl Editor {
                 }
                 EntityKind::Cloud => game::render::draw_cloud_px(d, env.textures, ir.x, ir.y + ir.height / 4.0, ir.width, ir.height / 2.0, 255),
                 EntityKind::Chair => game::render::draw_chair_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255),
+                EntityKind::Bed => game::render::draw_bed_px(d, env.textures, ir.x, ir.y + ir.height * 0.3, ir.width, ir.height * 0.4, 255),
                 EntityKind::Tv => game::render::draw_tv_px(d, env.textures, false, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Bounceshroom => game::render::draw_bounceshroom_px(d, env.textures, 0, 0, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Hideshroom => game::render::draw_hideshroom_px(d, env.textures, 0.0, 0, ir.x, ir.y, ir.width, ir.height, 255),

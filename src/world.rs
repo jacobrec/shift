@@ -33,6 +33,10 @@ const CARROT_FOLLOW_RATE: f32 = 12.0;
 const BOUNCE_SPEED: f32 = 240.0;
 const BOUNCE_VERTICAL_SPEED: f32 = 336.0;
 const BOUNCE_COOLDOWN: f32 = 0.15;
+const BED_RESTITUTION: f32 = 0.65;
+const BED_MIN_IMPACT: f32 = 80.0;
+const BED_MAX_BOUNCE_SPEED: f32 = 130.0;
+const BED_SLEEP_DELAY: f32 = 2.0;
 const WALL_BURST_PARTICLES: usize = 10;
 const ICE_WALL_BURST_PARTICLES: usize = 4;
 const WALL_BURST_SPREAD: f32 = 0.5;
@@ -351,6 +355,24 @@ impl WorldState {
         let seat = crate::terrain::chair_platform(room.height, *x, *y);
         let body = self.player.rect();
         self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
+    }
+
+    pub fn on_bed(&self) -> bool {
+        let Some(room) = self.room() else { return false };
+        let body = self.player.rect();
+        let below = body.shifted(1, 1);
+        self.player.on_ground
+            && self.entities().iter().any(|e| match e {
+                Entity::Bed { x, y, .. } => {
+                    let plat = crate::terrain::bed_platform(room.height, *x, *y);
+                    plat.overlaps(below) && !plat.overlaps(body)
+                }
+                _ => false,
+            })
+    }
+
+    pub fn player_sleeping(&self) -> bool {
+        self.on_bed() && self.player.velocity == Vec2::ZERO && self.player.idle_time >= BED_SLEEP_DELAY
     }
 
     pub fn tv_on(&self, room: &str, id: &str) -> bool {
@@ -847,7 +869,15 @@ impl WorldState {
                     _ => {}
                 }
             }
-            Event::Landed { speed, .. } if speed > LAND_SOUND_MIN_SPEED => self.sfx.push(crate::audio::Sfx::Land),
+            Event::Landed { speed, .. } => {
+                if speed > LAND_SOUND_MIN_SPEED {
+                    self.sfx.push(crate::audio::Sfx::Land);
+                }
+                if self.player.on_ground && speed >= BED_MIN_IMPACT && self.on_bed() {
+                    self.player.velocity.y = -(speed * BED_RESTITUTION).min(BED_MAX_BOUNCE_SPEED);
+                    self.player.on_ground = false;
+                }
+            }
             Event::Stepped { .. } => self.sfx.push(crate::audio::Sfx::Step),
             _ => {}
         }
@@ -1129,5 +1159,45 @@ impl WorldState {
             self.player.velocity.y = -ARRIVE_RISE_SPEED;
         }
         self.transition = Transition::Arriving { t: 0.0, edge: pending.arrive_edge, start };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn bed_bounces_then_sleeps() {
+        let mut ws = WorldState::new(&StartOptions {
+            level_dir: DEFAULT_LEVEL_DIR.into(),
+            room: Some("burrow".into()),
+            at: Some((12.0, 9.0)),
+            ..Default::default()
+        })
+        .expect("demo level loads");
+        let mut controller = Controller::new();
+        let mut bounced = false;
+        let mut stopped_before_sleep = false;
+        let mut slept = false;
+        for _ in 0..400 {
+            ws.update(platformer::STEP, &mut controller);
+            if ws.player.velocity.y < 0.0 && !ws.player.on_ground {
+                bounced = true;
+                assert!(!ws.player_sleeping());
+            }
+            if ws.on_bed() && ws.player.velocity == Vec2::ZERO && ws.player.idle_time < BED_SLEEP_DELAY {
+                stopped_before_sleep = true;
+                assert!(!ws.player_sleeping());
+            }
+            if ws.player_sleeping() {
+                assert!(ws.player.idle_time >= BED_SLEEP_DELAY);
+                slept = true;
+                break;
+            }
+        }
+        assert!(bounced, "player should bounce when landing on bed");
+        assert!(stopped_before_sleep, "player should wait 2s after stopping before sleeping");
+        assert!(slept, "player should sleep after 2s stopped on bed");
+        assert!(ws.on_bed());
     }
 }

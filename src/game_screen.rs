@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_door_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -209,7 +209,7 @@ fn smooth_camera_to_target(
     );
 }
 
-fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager) -> &'a Texture2D {
+fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleeping: bool) -> &'a Texture2D {
     macro_rules! animate {
         ($frames:expr, $frame_length:expr) => {
             &$frames[(player.time / $frame_length) as usize % $frames.len()]
@@ -222,6 +222,7 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager) -> &'
     const JUMPING_LOOP_START: usize = 2;
     const SLIDING_FRAME_LENGTH: f32 = 0.2;
     const IDLE_FRAME_LENGTH: f32 = 0.25;
+    const SLEEP_FRAME_LENGTH: f32 = 0.5;
     const SCRATCH_FRAME_LENGTH: f32 = 0.1;
     const SCRATCH_DELAY: f32 = 10.0;
 
@@ -240,6 +241,8 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager) -> &'
     } else if player.on_ground {
         if player.is_walking() {
             animate!(pt.walk, WALK_FRAME_LENGTH)
+        } else if sleeping {
+            animate!(pt.sleep, SLEEP_FRAME_LENGTH)
         } else {
             let scratch_len = pt.scratch.len() as f32 * SCRATCH_FRAME_LENGTH;
             let scratch_t = player.idle_time % (SCRATCH_DELAY + scratch_len) - SCRATCH_DELAY;
@@ -267,12 +270,13 @@ fn render_player(
     shader: &mut Shader,
     shader_locs: &ShaderLocs,
     death_frame: Option<&Texture2D>,
+    sleeping: bool,
     debug_render: bool,
 ) {
     let rotation = 0.0;
 
     let pt = &textures.player.bunny;
-    let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures));
+    let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures, sleeping));
     let rw = 4.0;
     let rh = 4.0;
     let fudge_x = 0.0;
@@ -454,6 +458,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             }
             Entity::Jumpshroom { id, .. } if !ws.jumpshroom_taken(view.id, id) => draw_jumpshroom_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
+            Entity::Bed { .. } => draw_bed_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
@@ -676,7 +681,7 @@ impl Screen for GameScreen {
         } else if ctx.death_frames.borrow().is_empty() {
             let player = &ws.player;
             let momentum = Vector2::new(player.velocity.x * player.facing_dir as f32, player.velocity.y);
-            *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures), momentum);
+            *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures, ws.player_sleeping()), momentum);
         }
         let death_frames = ctx.death_frames.borrow();
         let mut d = rl.begin_drawing(thread);
@@ -788,6 +793,7 @@ impl Screen for GameScreen {
                 &mut shader,
                 &ctx.render_state.shader_locs,
                 ws.death_frame().map(|i| &death_frames[i]).or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[i])),
+                ws.player_sleeping(),
                 ctx.debug_enabled,
             );
             for v in &views {

@@ -547,13 +547,10 @@ Room(
             w: 1,
             h: 2,
         ),
-        Decoration(
-            id: "decoration_17",
-            image: "tiles/decorations/bed",
+        Bed(
+            id: "bed_01",
             x: 10,
             y: 5,
-            w: 5,
-            h: 2,
         ),
         Decoration(
             id: "decoration_18",

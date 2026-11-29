@@ -91,7 +91,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => carrots += 1,
                 Entity::Exit { .. } => exits += 1,
-                Entity::Spawn { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } | Entity::Jumpshroom { .. } | Entity::Decoration { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Birds { .. } | Entity::Cloud { .. } | Entity::Chair { .. } | Entity::Tv { .. } => {}
+                Entity::Spawn { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } | Entity::Jumpshroom { .. } | Entity::Decoration { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Birds { .. } | Entity::Cloud { .. } | Entity::Chair { .. } | Entity::Bed { .. } | Entity::Tv { .. } => {}
             }
         }
         let incoming = ops::incoming_exits(&env.ws.level, &self.room_id);

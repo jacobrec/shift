@@ -1,6 +1,6 @@
 use crate::player::Player;
 use platformer::{Collision, IRect, Solid, Solids};
-use level_format::{behavior_of, direction_vector, CHAIR_TILES, CLOUD_TILES, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
+use level_format::{behavior_of, direction_vector, BED_TILES, CHAIR_TILES, CLOUD_TILES, Entity, is_slippery, is_soft, Behavior, Overrides, Room, Season, TileLayer};
 
 pub const PIXELS_PER_TILE: i32 = 8;
 pub const BOUNCE_TOP_GAP: f32 = 0.375;
@@ -16,6 +16,18 @@ pub fn chair_platform(room_height: i32, x: i32, y: i32) -> IRect {
 pub fn chair_backrest(room_height: i32, x: i32, y: i32) -> IRect {
     let seat = chair_platform(room_height, x, y);
     IRect::new((x - 1) * PIXELS_PER_TILE, seat.pos[1] - (CHAIR_TILES.1 - 1) * PIXELS_PER_TILE, CHAIR_HALF_PX, (CHAIR_TILES.1 - 1) * PIXELS_PER_TILE)
+}
+
+const BED_MATTRESS_TOP_PX: i32 = 7;
+const BED_MATTRESS_INSET_PX: i32 = 2;
+
+pub fn bed_platform(room_height: i32, x: i32, y: i32) -> IRect {
+    IRect::new(
+        x * PIXELS_PER_TILE + BED_MATTRESS_INSET_PX,
+        (room_height - y - BED_TILES.1) * PIXELS_PER_TILE + BED_MATTRESS_TOP_PX,
+        BED_TILES.0 * PIXELS_PER_TILE - 2 * BED_MATTRESS_INSET_PX,
+        PLATFORM_THICKNESS_PX,
+    )
 }
 
 const CLOUD_HITBOX_PX: (i32, i32, i32, i32) = (4, 8, 24, 8);
@@ -117,6 +129,7 @@ impl Terrain {
             .iter()
             .filter_map(|e| match e {
                 Entity::Chair { x, y, .. } => Some(chair_platform(room.height, *x, *y)),
+                Entity::Bed { x, y, .. } => Some(bed_platform(room.height, *x, *y)),
                 _ => None,
             })
             .collect();
