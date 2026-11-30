@@ -313,13 +313,5 @@ Room(
             x: 17,
             y: 9,
         ),
-        Decoration(
-            id: "decoration_03",
-            image: "tiles/decorations/pink_rabbit",
-            x: 2,
-            y: 8,
-            w: 4,
-            h: 4,
-        ),
     ]),
 )
