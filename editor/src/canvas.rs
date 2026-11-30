@@ -4,7 +4,7 @@ use super::ui::{self, contains, rect, text, AMBER, WINTER_BLUE};
 use super::*;
 use game::pixels_per_world_unit;
 use super::tile_ops::{self, TileBox};
-use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_hole_back_px, draw_hole_front_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
+use game::render::{draw_picnic_basket_px, draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_on_tile, draw_jumpshroom_px, draw_checkpoint_px, draw_hole_back_px, draw_hole_front_px, draw_layer, draw_resolved_px, resolve_cell, VisibleRect};
 use level_format::{arrival_rect, direction_vector, BED_TILES, CHAIR_TILES, CLOUD_TILES, TV_TILES, Cell, Entity, Room, TileLayer, Trigger};
 
 pub const ZOOMS: [f32; 6] = [8.0, 16.0, 24.0, 32.0, 48.0, 64.0];
@@ -934,6 +934,7 @@ impl Editor {
             match e {
                 Entity::Carrot { .. } => draw_carrot_on_tile(d, env.textures, r.x, r.y, r.width, a),
                 Entity::Bowtie { .. } => draw_bowtie_px(d, env.textures, r.x, r.y, r.width, a),
+                Entity::PicnicBasket { .. } => draw_picnic_basket_px(d, env.textures, self.season, 0.0, r.x, r.y, r.width, a),
                 Entity::DoubleJumpBowtie { .. } => draw_double_jump_bowtie_px(d, env.textures, r.x, r.y, r.width, a),
                 Entity::Jumpshroom { .. } => draw_jumpshroom_px(d, env.textures, r.x, r.y, r.width, a),
                 Entity::Birds { .. } => {

@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_hole_back_px, draw_hole_front_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_carrot_px, draw_picnic_basket_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_hole_back_px, draw_hole_front_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -469,8 +469,9 @@ pub struct GameScreen {
     intro: Option<String>,
     finish_open: bool,
     seasons_help_shown: bool,
+    at_basket: bool,
+    ending: bool,
     leaderboard: Option<Vec<crate::finish::RunRecord>>,
-    debug_seen: bool,
     pause: Option<(usize, usize)>,
     pause_mouse: Vector2,
     volume_dragging: bool,
@@ -535,8 +536,9 @@ impl GameScreen {
             intro: None,
             finish_open: false,
             seasons_help_shown: false,
+            at_basket: false,
+            ending: false,
             leaderboard: None,
-            debug_seen: false,
             pause: None,
             pause_mouse: Vector2::zero(),
             volume_dragging: false,
@@ -594,6 +596,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Bed { .. } => draw_bed_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
+            Entity::PicnicBasket { .. } => draw_picnic_basket_px(d, &ctx.textures, ws.season, ws.carrot_progress(), px, py, pw, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Bounceshroom { rotation, .. } if ws.season == Season::Winter => {
@@ -688,8 +691,9 @@ fn draw_prompt(d: &mut RaylibDrawHandle, text: &str, sw: f32, sh: f32, from_bott
 
 fn draw_leaderboard(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, runs: &[crate::finish::RunRecord], sw: f32, sh: f32) {
     const STAR_SIZE: f32 = 28.0;
-    const COLUMNS: [i32; 5] = [0, 70, 250, 410, 640];
-    const WIDTH: i32 = 1080;
+    const COLUMNS: [i32; 6] = [0, 70, 250, 410, 680, 840];
+    const WIDTH: i32 = 1180;
+    d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 64));
     let title = if runs.is_empty() { "No runs yet" } else { "Best Runs" };
     draw_prompt(d, title, sw, sh, sh as i32 - 160, 1.0);
     let left = (sw as i32 - WIDTH) / 2;
@@ -700,11 +704,13 @@ fn draw_leaderboard(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, 
             String::new(),
             crate::finish::format_time(run.seconds),
             format!("{} deaths", run.deaths),
-            format!("{}/{} carrots", run.carrots, run.total_carrots),
+            format!("{}/{}", run.carrots, run.total_carrots),
+            if run.assist_used { "Assist" } else { "" }.to_owned(),
         ];
         for (x, cell) in COLUMNS.iter().zip(&cells) {
             draw_shadowed(d, cell, left + x, y, 1.0);
         }
+        draw_carrot_px(d, textures, (left + COLUMNS[4] - 40) as f32, y as f32, 32.0, 32.0, 255);
         draw_stars(d, textures, run.ratings.overall, (left + COLUMNS[1]) as f32 + 5.0 * STAR_SIZE, y as f32 + 2.0, STAR_SIZE);
         let date = run.date.format("%Y-%m-%d").to_string();
         draw_shadowed(d, &date, left + WIDTH - d.measure_text(&date, 32), y, 1.0);
@@ -797,7 +803,7 @@ impl Screen for GameScreen {
     fn update(&mut self, dt: f32, ctx: &mut Self::Context) -> ScreenCommand<Self::Context> {
         ctx.music.update();
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
-        if ctx.updating && ctx.world_state.run_started {
+        if ctx.updating && ctx.world_state.run_started && !self.ending && !self.finish_open {
             ctx.world_state.play_time += dt;
         }
 
@@ -807,24 +813,26 @@ impl Screen for GameScreen {
             self.leaderboard = Some(crate::storage::best_runs(ctx.storage.as_ref(), 10));
         }
 
-        if ctx.debug_enabled != self.debug_seen {
-            self.debug_seen = ctx.debug_enabled;
-            if ctx.debug_enabled {
-                self.finish_open = true;
-                crate::storage::save_run(ctx.storage.as_ref(), ctx.world_state.run_record());
-            }
-        }
-
         if self.finish_open {
-            self.finish_open = !ctx.controller.jump_pressed;
+            if ctx.controller.jump_pressed {
+                self.finish_open = false;
+                ctx.world_state.return_to_start();
+            }
             ctx.controller.end_step();
             return ScreenCommand::None;
         }
 
         if !self.seasons_help_shown && !self.controls_open && self.intro.is_none() && ctx.world_state.on_snow_without_bowtie() {
             self.seasons_help_shown = true;
-            self.intro = std::fs::read_to_string("assets/help_seasons.txt").ok();
+            self.intro = std::fs::read_to_string("assets/dialogs/help_seasons.txt").ok();
         }
+
+        let touching_basket = ctx.world_state.touching_picnic_basket();
+        if touching_basket && !self.at_basket && !self.controls_open && self.intro.is_none() {
+            self.intro = Some(std::fs::read_to_string("assets/dialogs/end_text.txt").unwrap_or_default());
+            self.ending = true;
+        }
+        self.at_basket = touching_basket;
 
         if self.controls_open || self.intro.is_some() {
             if ctx.controller.jump_pressed {
@@ -832,6 +840,10 @@ impl Screen for GameScreen {
                     self.controls_open = false;
                 } else {
                     self.intro = None;
+                    if std::mem::take(&mut self.ending) {
+                        self.finish_open = true;
+                        crate::storage::save_run(ctx.storage.as_ref(), ctx.world_state.run_record());
+                    }
                 }
             }
             ctx.controller.end_step();

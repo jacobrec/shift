@@ -293,13 +293,10 @@ Room(
             w: 6,
             h: 2,
         ),
-        Decoration(
-            id: "decoration_02",
-            image: "tiles/decorations/picnic_basket",
+        PicnicBasket(
+            id: "picnic_basket_01",
             x: 9,
             y: 9,
-            w: 2,
-            h: 2,
         ),
         Frogs(
             id: "frogs_01",

@@ -393,6 +393,19 @@ impl WorldState {
         self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
     }
 
+    pub fn carrot_progress(&self) -> f32 {
+        self.collected_carrots.len() as f32 / self.total_carrots().max(1) as f32
+    }
+
+    pub fn touching_picnic_basket(&self) -> bool {
+        let p = self.player.tile_rect();
+        !self.in_transition()
+            && self.entities().iter().any(|e| {
+                let (x, y, w, h) = self.entity_game_rect(e);
+                matches!(e, Entity::PicnicBasket { .. }) && rects_overlap(p, (x, y, w, h))
+            })
+    }
+
     pub fn watching_tv(&self) -> bool {
         let entities = self.entities();
         entities.iter().any(|e| matches!(e, Entity::Tv { id, .. } if self.tv_on(&self.room_id, id))) && entities.iter().any(|e| self.chair_occupied(e))

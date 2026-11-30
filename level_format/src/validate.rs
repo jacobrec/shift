@@ -202,7 +202,7 @@ pub fn validate_room(data: &LevelData, room_id: &str, tilesets: &[TilesetInfo], 
                         ));
                     }
                 }
-                Entity::Decoration { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } | Entity::Jumpshroom { .. } | Entity::Cloud { .. } | Entity::Chair { .. } | Entity::Bed { .. } | Entity::Tv { .. } => {}
+                Entity::Decoration { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } | Entity::Jumpshroom { .. } | Entity::Cloud { .. } | Entity::Chair { .. } | Entity::Bed { .. } | Entity::Tv { .. } | Entity::PicnicBasket { .. } => {}
                 Entity::Birds { id, .. } => {
                     if !is_solid(room, season, overrides, x, y - 1) {
                         out.push(issue(

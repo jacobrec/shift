@@ -227,6 +227,7 @@ pub enum Entity {
     Chair { id: String, x: i32, y: i32 },
     Bed { id: String, x: i32, y: i32 },
     Tv { id: String, x: i32, y: i32 },
+    PicnicBasket { id: String, x: i32, y: i32 },
     Exit { id: String, trigger: Trigger, x: i32, y: i32, w: i32, h: i32, to_room: String, to_exit: String },
 }
 
@@ -247,6 +248,7 @@ impl Entity {
             | Entity::Chair { id, .. }
             | Entity::Bed { id, .. }
             | Entity::Tv { id, .. }
+            | Entity::PicnicBasket { id, .. }
             | Entity::Exit { id, .. } => id,
         }
     }
@@ -266,6 +268,7 @@ impl Entity {
             | Entity::Chair { x, y, .. }
             | Entity::Bed { x, y, .. }
             | Entity::Tv { x, y, .. }
+            | Entity::PicnicBasket { x, y, .. }
             | Entity::Exit { x, y, .. } => (x, y),
         }
     }
@@ -285,6 +288,7 @@ impl Entity {
             | Entity::Chair { x, y, .. }
             | Entity::Bed { x, y, .. }
             | Entity::Tv { x, y, .. }
+            | Entity::PicnicBasket { x, y, .. }
             | Entity::Exit { x, y, .. } => {
                 *x = nx;
                 *y = ny;
@@ -293,7 +297,7 @@ impl Entity {
     }
     pub fn size(&self) -> (i32, i32) {
         match *self {
-            Entity::Spawn { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } => (2, 2),
+            Entity::Spawn { .. } | Entity::Bounceshroom { .. } | Entity::Hideshroom { .. } | Entity::Bowtie { .. } | Entity::DoubleJumpBowtie { .. } | Entity::PicnicBasket { .. } => (2, 2),
             Entity::Cloud { .. } => (CLOUD_TILES.0, CLOUD_TILES.1),
             Entity::Chair { .. } => CHAIR_TILES,
             Entity::Bed { .. } => BED_TILES,

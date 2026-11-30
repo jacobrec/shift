@@ -382,6 +382,13 @@ pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     draw_sprite_px(d, &textures.entities.pocket_watch, x, y, w, 2.0, alpha);
 }
 
+const PICNIC_BASKET_FRAMES: f32 = 7.0;
+
+pub fn draw_picnic_basket_px(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, progress: f32, x: f32, y: f32, w: f32, alpha: u8) {
+    let frame = (progress * (PICNIC_BASKET_FRAMES - 1.0)).round() as usize;
+    draw_decoration_px(d, textures, "tiles/decorations/picnic_basket", season, frame, x, y, w, w, alpha);
+}
+
 pub fn draw_jumpshroom_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
     draw_sprite_px(d, &textures.entities.jumpshroom, x, y, w, 1.0, alpha);
 }

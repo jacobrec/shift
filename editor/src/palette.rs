@@ -2,7 +2,7 @@ use super::layout::PALETTE;
 use super::ops::{EntityKind, LayerSel};
 use super::ui::{self, rect, text, TEXT, TEXT_DIM};
 use super::*;
-use game::render::{draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_px, draw_jumpshroom_px, draw_hole_back_px, draw_hole_front_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
+use game::render::{draw_picnic_basket_px, draw_bowtie_px, draw_double_jump_bowtie_px, draw_carrot_px, draw_jumpshroom_px, draw_hole_back_px, draw_hole_front_px, draw_resolved_px, resolve_cell, tile_season, ResolvedTile};
 use level_format::{behavior_of, Behavior, Cell, TileGrid, TileLayer};
 
 const SEARCH_ID: u32 = 1001;
@@ -367,6 +367,7 @@ impl Editor {
                 }
                 EntityKind::Carrot => draw_carrot_px(d, env.textures, ir.x + 4.0, ir.y + 4.0, 24.0, 24.0, 255),
                 EntityKind::Bowtie => draw_bowtie_px(d, env.textures, ir.x, ir.y, ir.width, 255),
+                EntityKind::PicnicBasket => draw_picnic_basket_px(d, env.textures, level_format::Season::Summer, 0.0, ir.x, ir.y, ir.width, 255),
                 EntityKind::DoubleJumpBowtie => draw_double_jump_bowtie_px(d, env.textures, ir.x, ir.y, ir.width, 255),
                 EntityKind::Jumpshroom => draw_jumpshroom_px(d, env.textures, ir.x, ir.y, ir.width, 255),
                 EntityKind::EdgeExit => {
