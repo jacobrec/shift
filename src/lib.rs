@@ -105,7 +105,7 @@ impl GameContext {
 
     pub fn with_options(rl: &mut RaylibHandle, thread: &RaylibThread, opts: &StartOptions) -> Self {
         let textures = TextureManager::load(rl, thread);
-        let respawn_frames = effects::death_anim::render_frames(rl, thread, &textures.player.bunny.idle[0], Vector2::zero());
+        let respawn_frames = effects::death_anim::render_frames(rl, thread, &textures.player.bunny.winter.idle[0], Vector2::zero());
 
         let player_shader = rl.load_shader(
             thread,

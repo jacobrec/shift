@@ -235,7 +235,7 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleep
         }
     }
 
-    let pt = &textures.player.bunny;
+    let pt = &textures.player.bunny.summer;
     if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
@@ -271,11 +271,15 @@ fn render_player(
     shader_locs: &ShaderLocs,
     death_frame: Option<&Texture2D>,
     sleeping: bool,
+    season: Season,
     debug_render: bool,
 ) {
     let rotation = 0.0;
 
-    let pt = &textures.player.bunny;
+    let pt = match season {
+        Season::Summer => &textures.player.bunny.summer,
+        Season::Winter => &textures.player.bunny.winter,
+    };
     let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures, sleeping));
     let rw = 4.0;
     let rh = 4.0;
@@ -807,6 +811,7 @@ impl Screen for GameScreen {
                     &ctx.render_state.shader_locs,
                     death_frame,
                     ws.player_sleeping(),
+                    ws.season,
                     ctx.debug_enabled,
                 );
             };
