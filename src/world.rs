@@ -41,6 +41,7 @@ const BED_RESTITUTION: f32 = 0.65;
 const BED_MIN_IMPACT: f32 = 80.0;
 const BED_MAX_BOUNCE_SPEED: f32 = 130.0;
 const BED_SLEEP_DELAY: f32 = 2.0;
+const IDLE_SLEEP_DELAY: f32 = 60.0;
 const WALL_BURST_PARTICLES: usize = 10;
 const ICE_WALL_BURST_PARTICLES: usize = 4;
 const WALL_BURST_SPREAD: f32 = 0.5;
@@ -401,7 +402,8 @@ impl WorldState {
     }
 
     pub fn player_sleeping(&self) -> bool {
-        self.on_bed() && self.player.velocity == Vec2::ZERO && (self.asleep || self.player.idle_time >= BED_SLEEP_DELAY)
+        self.player.velocity == Vec2::ZERO
+            && (self.player.idle_time >= IDLE_SLEEP_DELAY || self.on_bed() && (self.asleep || self.player.idle_time >= BED_SLEEP_DELAY))
     }
 
     pub fn tv_on(&self, room: &str, id: &str) -> bool {

@@ -209,6 +209,8 @@ fn smooth_camera_to_target(
     );
 }
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleeping: bool, season: Season) -> &'a Texture2D {
     macro_rules! animate {
         ($frames:expr, $frame_length:expr) => {
@@ -223,8 +225,8 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleep
     const SLIDING_FRAME_LENGTH: f32 = 0.2;
     const IDLE_FRAME_LENGTH: f32 = 0.25;
     const SLEEP_FRAME_LENGTH: f32 = 0.5;
-    const SCRATCH_FRAME_LENGTH: f32 = 0.1;
-    const SCRATCH_DELAY: f32 = 10.0;
+    const IDLE_ACTION_FRAME_LENGTH: f32 = 0.1;
+    const IDLE_ACTION_DELAY: f32 = 10.0;
 
     fn intro_loop_frame(frames: usize, loop_start: usize, time: f32, frame_length: f32) -> usize {
         let i = (time / frame_length) as usize;
@@ -247,10 +249,17 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleep
         } else if sleeping {
             animate!(pt.sleep, SLEEP_FRAME_LENGTH)
         } else {
-            let scratch_len = pt.scratch.len() as f32 * SCRATCH_FRAME_LENGTH;
-            let scratch_t = player.idle_time % (SCRATCH_DELAY + scratch_len) - SCRATCH_DELAY;
-            if scratch_t >= 0.0 {
-                &pt.scratch[((scratch_t / SCRATCH_FRAME_LENGTH) as usize).min(pt.scratch.len() - 1)]
+            let actions = [&pt.scratch, &pt.scratch, &pt.nibble];
+            let longest = actions.iter().map(|frames| frames.len()).max().unwrap_or(0);
+            let period = IDLE_ACTION_DELAY + longest as f32 * IDLE_ACTION_FRAME_LENGTH;
+            let cycle = (player.idle_time / period) as u32;
+            let idle_began = ((player.time - player.idle_time) * 10.0).round() as i64;
+            let mut hasher = DefaultHasher::new();
+            (idle_began, cycle).hash(&mut hasher);
+            let frames = actions[hasher.finish() as usize % actions.len()];
+            let t = player.idle_time % period - IDLE_ACTION_DELAY;
+            if t >= 0.0 && t < frames.len() as f32 * IDLE_ACTION_FRAME_LENGTH {
+                &frames[(t / IDLE_ACTION_FRAME_LENGTH) as usize]
             } else {
                 animate!(pt.idle, IDLE_FRAME_LENGTH)
             }
