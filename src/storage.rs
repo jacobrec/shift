@@ -33,6 +33,44 @@ impl Storage for FileStorage {
     }
 }
 
+#[cfg(target_os = "emscripten")]
+extern "C" {
+    fn shift_storage_get(key: *const u8, key_len: usize, out: *mut u8, capacity: usize) -> i32;
+    fn shift_storage_set(key: *const u8, key_len: usize, value: *const u8, value_len: usize) -> i32;
+}
+
+#[cfg(target_os = "emscripten")]
+pub struct WebStorage;
+
+#[cfg(target_os = "emscripten")]
+impl Storage for WebStorage {
+    fn read(&self, key: &str) -> Option<String> {
+        let get = |out: *mut u8, capacity| unsafe { shift_storage_get(key.as_ptr(), key.len(), out, capacity) };
+        let size = usize::try_from(get(std::ptr::null_mut(), 0)).ok()?;
+        let mut buffer = vec![0u8; size + 1];
+        get(buffer.as_mut_ptr(), size);
+        buffer.truncate(size);
+        String::from_utf8(buffer).ok()
+    }
+
+    fn write(&self, key: &str, value: &str) -> std::io::Result<()> {
+        match unsafe { shift_storage_set(key.as_ptr(), key.len(), value.as_ptr(), value.len()) } {
+            0 => Ok(()),
+            _ => Err(std::io::Error::other("localStorage unavailable")),
+        }
+    }
+}
+
+#[cfg(target_os = "emscripten")]
+pub fn platform() -> Box<dyn Storage> {
+    Box::new(WebStorage)
+}
+
+#[cfg(not(target_os = "emscripten"))]
+pub fn platform() -> Box<dyn Storage> {
+    Box::new(FileStorage::new())
+}
+
 pub fn load_runs(storage: &dyn Storage) -> Vec<RunRecord> {
     storage.read(RUNS_KEY).and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
