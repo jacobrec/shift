@@ -176,6 +176,44 @@ fn draw_intro(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, text: 
     }
 }
 
+fn draw_stars(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, count: usize, right: f32, y: f32, size: f32) {
+    for i in 0..5 {
+        let star = if i < count { &textures.ui.star_full } else { &textures.ui.star_empty };
+        let at = Rectangle::new(right - (5 - i) as f32 * size, y, size, size);
+        d.draw_texture_pro(star, Rectangle::new(0.0, 0.0, star.width as f32, star.height as f32), at, Vector2::zero(), 0.0, Color::WHITE);
+    }
+}
+
+fn draw_finish(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: f32, sh: f32) {
+    let ratings = ws.ratings();
+    let panel = draw_panel(d, textures, sw, sh, "Run Complete");
+    let (left, right) = (panel.x + 40.0, panel.x + panel.width - 40.0);
+    let rows = [
+        ("Deaths", ws.deaths.to_string(), ratings.deaths),
+        ("Time", crate::finish::format_time(ws.play_time), ratings.time),
+        ("Carrots", format!("{} / {}", ws.collected_carrots.len(), ws.total_carrots()), ratings.carrots),
+    ];
+    for (i, (label, value, stars)) in rows.iter().enumerate() {
+        let y = panel.y + 100.0 + i as f32 * 56.0;
+        d.draw_text(label, left as i32, y as i32 + 6, 32, SPEED_ACTIVE);
+        d.draw_text(value, left as i32 + 200, y as i32 + 6, 32, Color::WHITE);
+        draw_stars(d, textures, *stars, right, y, 44.0);
+    }
+    let y = panel.y + 290.0;
+    d.draw_text("Overall", left as i32, y as i32 + 12, 40, SPEED_ACTIVE);
+    draw_stars(d, textures, ratings.overall, right, y, 64.0);
+    let stats = [
+        ("Assist mode", if ws.assist_used { "Yes" } else { "No" }.to_owned()),
+        ("Season changes", ws.season_changes.to_string()),
+        ("Jumps", ws.jumps.to_string()),
+    ];
+    for (i, (label, value)) in stats.iter().enumerate() {
+        let y = (panel.y + 380.0) as i32 + i as i32 * 36;
+        d.draw_text(label, left as i32, y, 28, Color::WHITE);
+        d.draw_text(value, right as i32 - d.measure_text(value, 28), y, 28, Color::WHITE);
+    }
+}
+
 fn draw_panel(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, sw: f32, sh: f32, title: &str) -> Rectangle {
     let panel = Rectangle::new((sw - CONTROLS_SIZE.x) / 2.0, (sh - CONTROLS_SIZE.y) / 2.0, CONTROLS_SIZE.x, CONTROLS_SIZE.y);
     d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 160));
@@ -429,6 +467,10 @@ pub struct GameScreen {
     screen_height: f32,
     controls_open: bool,
     intro: Option<String>,
+    finish_open: bool,
+    seasons_help_shown: bool,
+    leaderboard: Option<Vec<crate::finish::RunRecord>>,
+    debug_seen: bool,
     pause: Option<(usize, usize)>,
     pause_mouse: Vector2,
     volume_dragging: bool,
@@ -491,6 +533,10 @@ impl GameScreen {
             room_id: ctx.world_state.room_id.clone(),
             controls_open: false,
             intro: None,
+            finish_open: false,
+            seasons_help_shown: false,
+            leaderboard: None,
+            debug_seen: false,
             pause: None,
             pause_mouse: Vector2::zero(),
             volume_dragging: false,
@@ -631,11 +677,38 @@ fn draw_decorations(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView)
     }
 }
 
-fn draw_prompt(d: &mut RaylibDrawHandle, text: &str, sw: f32, sh: f32, from_bottom: i32, alpha: f32) {
-    let x = (sw as i32 - d.measure_text(text, 32)) / 2;
-    let y = sh as i32 - from_bottom;
+fn draw_shadowed(d: &mut RaylibDrawHandle, text: &str, x: i32, y: i32, alpha: f32) {
     d.draw_text(text, x + 2, y + 2, 32, Color::new(0, 0, 0, (alpha * 120.0) as u8));
     d.draw_text(text, x, y, 32, Color::new(255, 255, 255, (alpha * 255.0) as u8));
+}
+
+fn draw_prompt(d: &mut RaylibDrawHandle, text: &str, sw: f32, sh: f32, from_bottom: i32, alpha: f32) {
+    draw_shadowed(d, text, (sw as i32 - d.measure_text(text, 32)) / 2, sh as i32 - from_bottom, alpha);
+}
+
+fn draw_leaderboard(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, runs: &[crate::finish::RunRecord], sw: f32, sh: f32) {
+    const STAR_SIZE: f32 = 28.0;
+    const COLUMNS: [i32; 5] = [0, 70, 250, 410, 640];
+    const WIDTH: i32 = 1080;
+    let title = if runs.is_empty() { "No runs yet" } else { "Best Runs" };
+    draw_prompt(d, title, sw, sh, sh as i32 - 160, 1.0);
+    let left = (sw as i32 - WIDTH) / 2;
+    for (i, run) in runs.iter().enumerate() {
+        let y = 210 + i as i32 * 40;
+        let cells = [
+            format!("{}.", i + 1),
+            String::new(),
+            crate::finish::format_time(run.seconds),
+            format!("{} deaths", run.deaths),
+            format!("{}/{} carrots", run.carrots, run.total_carrots),
+        ];
+        for (x, cell) in COLUMNS.iter().zip(&cells) {
+            draw_shadowed(d, cell, left + x, y, 1.0);
+        }
+        draw_stars(d, textures, run.ratings.overall, (left + COLUMNS[1]) as f32 + 5.0 * STAR_SIZE, y as f32 + 2.0, STAR_SIZE);
+        let date = run.date.format("%Y-%m-%d").to_string();
+        draw_shadowed(d, &date, left + WIDTH - d.measure_text(&date, 32), y, 1.0);
+    }
 }
 
 fn draw_hud(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: i32) {
@@ -726,6 +799,31 @@ impl Screen for GameScreen {
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
         if ctx.updating && ctx.world_state.run_started {
             ctx.world_state.play_time += dt;
+        }
+
+        if !ctx.world_state.watching_tv() {
+            self.leaderboard = None;
+        } else if self.leaderboard.is_none() {
+            self.leaderboard = Some(crate::storage::best_runs(ctx.storage.as_ref(), 10));
+        }
+
+        if ctx.debug_enabled != self.debug_seen {
+            self.debug_seen = ctx.debug_enabled;
+            if ctx.debug_enabled {
+                self.finish_open = true;
+                crate::storage::save_run(ctx.storage.as_ref(), ctx.world_state.run_record());
+            }
+        }
+
+        if self.finish_open {
+            self.finish_open = !ctx.controller.jump_pressed;
+            ctx.controller.end_step();
+            return ScreenCommand::None;
+        }
+
+        if !self.seasons_help_shown && !self.controls_open && self.intro.is_none() && ctx.world_state.on_snow_without_bowtie() {
+            self.seasons_help_shown = true;
+            self.intro = std::fs::read_to_string("assets/help_seasons.txt").ok();
         }
 
         if self.controls_open || self.intro.is_some() {
@@ -976,6 +1074,10 @@ impl Screen for GameScreen {
             draw_prompt(&mut d, if on { "Press Space to disable assist mode" } else { "Press Space to enable assist mode" }, sw, sh, 80, 1.0);
         }
 
+        if let Some(runs) = &self.leaderboard {
+            draw_leaderboard(&mut d, &ctx.textures, runs, sw, sh);
+        }
+
         if let Some((hint, alpha)) = ws.hint() {
             draw_prompt(&mut d, hint, sw, sh, 140, alpha);
         }
@@ -1004,7 +1106,9 @@ impl Screen for GameScreen {
             d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(200, 30, 30, (flash * 200.0) as u8));
         }
 
-        if self.controls_open {
+        if self.finish_open {
+            draw_finish(&mut d, &ctx.textures, ws, sw, sh);
+        } else if self.controls_open {
             draw_controls(&mut d, &ctx.textures, sw, sh);
         } else if let Some(intro) = &self.intro {
             draw_intro(&mut d, &ctx.textures, intro, sw, sh);

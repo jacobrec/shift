@@ -17,9 +17,11 @@ pub fn pixels_per_world_unit() -> f32 {
 pub mod audio;
 pub mod controller;
 pub mod effects;
+pub mod finish;
 pub mod game_screen;
 pub mod player;
 pub mod render;
+pub mod storage;
 pub mod terrain;
 pub mod world;
 
@@ -81,6 +83,7 @@ pub struct GameContext {
     pub controller: Controller,
     pub world_state: WorldState,
     pub debug_enabled: bool,
+    pub storage: Box<dyn storage::Storage>,
     pub updating: bool,
 }
 
@@ -147,6 +150,7 @@ impl GameContext {
             controller: Controller::new(),
             world_state,
             debug_enabled: false,
+            storage: Box::new(storage::FileStorage::new()),
             updating: true,
         }
     }

@@ -119,6 +119,7 @@ impl Terrain {
                 terrain.surfaces[(gy * room.width + rx) as usize] = match (is_slippery(overrides, cell.tileset()), is_soft(overrides, cell.tileset())) {
                     (true, _) => Surface::Ice,
                     (_, true) => Surface::Soft,
+                    _ if tile == Tile::Platform => Surface::Soft,
                     _ => Surface::Ground,
                 };
             }
@@ -214,6 +215,10 @@ impl Terrain {
         self.hits(rect, |x, y| self.solid_terrain_at(x, y) && self.surface_at(x, y) != Surface::Soft, |s| s.collidable)
     }
 
+    pub fn soft_ground_under(&self, rect: IRect) -> bool {
+        rect.shifted(1, 1).tiles(PIXELS_PER_TILE).any(|(x, y)| self.solid_terrain_at(x, y) && self.surface_at(x, y) == Surface::Soft)
+    }
+
     pub fn solid_terrain_at(&self, x: i32, y: i32) -> bool {
         self.at(x, y) == Tile::Solid
     }
@@ -236,7 +241,7 @@ impl Terrain {
             spawner.timer -= platformer::STEP;
             if spawner.timer <= 0.0 {
                 spawner.timer += spawner.interval;
-                self.solids.push(Solid::platform(spawner.hitbox, Surface::Ground, spawner.drift));
+                self.solids.push(Solid::platform(spawner.hitbox, Surface::Soft, spawner.drift));
             }
         }
         let squished = self.step_solids(player);
@@ -264,7 +269,7 @@ impl Collision for Terrain {
     fn surface(&self, rect: IRect) -> Option<Surface> {
         let tiles = rect.tiles(PIXELS_PER_TILE).filter(|&(x, y)| matches!(self.at(x, y), Tile::Solid | Tile::Platform)).map(|(x, y)| self.surface_at(x, y));
         let solids = self.solids.iter().map(|s| (s.body.rect, s.surface));
-        let platforms = self.platforms.iter().map(|&p| (p, Surface::Ground));
+        let platforms = self.platforms.iter().map(|&p| (p, Surface::Soft));
         tiles.chain(solids.chain(platforms).filter(|(r, _)| r.overlaps(rect)).map(|(_, s)| s)).max()
     }
 

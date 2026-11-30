@@ -15,6 +15,10 @@ screen_manager = { path = "screen_manager" }
 level_format = { path = "level_format" }
 platformer = { path = "platformer" }
 rand = "0.10.3"
+dirs = "7.0.0"
+serde_json = "1.0.154"
+serde = { version = "1.0.229", features = ["derive"] }
+chrono = { version = "0.4.45", features = ["serde"] }
 
 [workspace]
 members = [".", "editor"]

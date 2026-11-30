@@ -209,6 +209,9 @@ pub struct WorldState {
     tvs_on: BTreeSet<(String, String)>,
     pub deaths: u32,
     pub assist: bool,
+    pub assist_used: bool,
+    pub jumps: u32,
+    pub season_changes: u32,
     pub speed: u32,
     pub assist_checkpoint: Option<Checkpoint>,
     pub play_time: f32,
@@ -330,6 +333,9 @@ impl WorldState {
             tvs_on: BTreeSet::new(),
             deaths: 0,
             assist: opts.assist,
+            assist_used: opts.assist,
+            jumps: 0,
+            season_changes: 0,
             speed: 1,
             assist_checkpoint: None,
             life: Life::Alive,
@@ -387,6 +393,18 @@ impl WorldState {
         self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
     }
 
+    pub fn watching_tv(&self) -> bool {
+        let entities = self.entities();
+        entities.iter().any(|e| matches!(e, Entity::Tv { id, .. } if self.tv_on(&self.room_id, id))) && entities.iter().any(|e| self.chair_occupied(e))
+    }
+
+    pub fn on_snow_without_bowtie(&self) -> bool {
+        self.room_id == self.level.level.start_room
+            && !self.has_bowtie
+            && self.player.on_ground
+            && self.terrain.soft_ground_under(self.player.rect())
+    }
+
     pub fn on_bed(&self) -> bool {
         let Some(room) = self.room() else { return false };
         let body = self.player.rect();
@@ -439,6 +457,7 @@ impl WorldState {
 
     fn toggle_assist(&mut self) {
         self.assist = !self.assist;
+        self.assist_used |= self.assist;
         self.speed = 1;
         self.assist_checkpoint = None;
         self.sfx.push(crate::audio::Sfx::Pickup);
@@ -460,6 +479,36 @@ impl WorldState {
 
     pub fn jumpshroom_taken(&self, room: &str, id: &str) -> bool {
         self.jumpshroom_timers.contains_key(&(room.to_owned(), id.to_owned()))
+    }
+
+    pub fn total_carrots(&self) -> u32 {
+        let carrots = self.level.rooms.iter().flat_map(|(room, r)| {
+            Season::ALL.into_iter().flat_map(move |s| {
+                r.entities.get(s).iter().filter_map(move |e| match e {
+                    Entity::Carrot { id, .. } => Some((room, id)),
+                    _ => None,
+                })
+            })
+        });
+        carrots.collect::<BTreeSet<_>>().len() as u32
+    }
+
+    pub fn run_record(&self) -> crate::finish::RunRecord {
+        crate::finish::RunRecord {
+            date: chrono::Utc::now(),
+            deaths: self.deaths,
+            seconds: self.play_time,
+            carrots: self.collected_carrots.len() as u32,
+            total_carrots: self.total_carrots(),
+            assist_used: self.assist_used,
+            season_changes: self.season_changes,
+            jumps: self.jumps,
+            ratings: self.ratings(),
+        }
+    }
+
+    pub fn ratings(&self) -> crate::finish::Ratings {
+        crate::finish::rate(self.deaths, self.play_time, self.collected_carrots.len() as u32, self.total_carrots())
     }
 
     pub fn carrot_taken(&self, room: &str, id: &str) -> bool {
@@ -610,6 +659,7 @@ impl WorldState {
     pub fn set_season(&mut self, season: Season) {
         if self.season != season {
             self.season = season;
+            self.season_changes += 1;
             let flocks = std::mem::take(&mut self.flocks);
             let frog_groups = std::mem::take(&mut self.frog_groups);
             self.reload_current_room();
@@ -718,6 +768,9 @@ impl WorldState {
         self.following_carrots.clear();
         self.collected_carrots.clear();
         self.deaths = 0;
+        self.jumps = 0;
+        self.season_changes = 0;
+        self.assist_used = self.assist;
         self.play_time = 0.0;
         self.run_started = false;
         self.has_bowtie = false;
@@ -967,6 +1020,7 @@ impl WorldState {
     fn on_player_event(&mut self, event: Event<Surface>) {
         match event {
             Event::Jumped { kind, surface } => {
+                self.jumps += 1;
                 self.sfx.push(crate::audio::Sfx::Jump);
                 match kind {
                     Jump::Wall { side } => self.spawn_wall_burst(side, surface == Some(Surface::Ice)),
