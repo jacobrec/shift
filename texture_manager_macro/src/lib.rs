@@ -1,6 +1,6 @@
 use proc_macro::TokenStream;
 use quote::quote;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use syn::{parse_macro_input, LitStr};
 use texture_helpers::AutotileKind;
@@ -462,15 +462,26 @@ fn fold_seasonal<K: Copy + PartialEq + std::fmt::Debug>(
     out
 }
 
+fn shape(node: &FolderNode) -> String {
+    let mut parts: Vec<String> = node.textures.iter().map(|t| format!("t:{}", t.0)).collect();
+    parts.extend(node.texture_arrays.iter().map(|t| format!("a:{}", t.0)));
+    parts.extend(node.autotiles.iter().map(|t| format!("j:{}:{:?}", t.field_name, t.kind)));
+    parts.extend(node.single_tiles.iter().map(|t| format!("s:{}", t.field_name)));
+    parts.extend(node.subfolders.iter().map(|(name, sub)| format!("f:{name}({})", shape(sub))));
+    parts.sort();
+    parts.join(",")
+}
+
 fn generate_struct_for_folder(
     folder_path: &str,
     node: &FolderNode,
     field_path: &[syn::Ident],
+    shapes: &mut HashMap<String, syn::Ident>,
     nested_structs: &mut Vec<proc_macro2::TokenStream>,
     autotiles_out: &mut Vec<AutotileAccess>,
     singles_out: &mut Vec<SingleAccess>,
     errors: &mut Vec<String>,
-) -> (proc_macro2::TokenStream, proc_macro2::TokenStream) {
+) -> (syn::Ident, Option<proc_macro2::TokenStream>, proc_macro2::TokenStream) {
     check_name_collisions(folder_path, node, errors);
 
     let struct_name_str = if folder_path.is_empty() {
@@ -478,7 +489,12 @@ fn generate_struct_for_folder(
     } else {
         format!("{}Manager", sanitize_ident(folder_path))
     };
-    let struct_name = syn::Ident::new(&struct_name_str, proc_macro2::Span::call_site());
+    let shape_key = shape(node);
+    let is_new = !shapes.contains_key(&shape_key);
+    let struct_name = shapes
+        .entry(shape_key)
+        .or_insert_with(|| syn::Ident::new(&struct_name_str, proc_macro2::Span::call_site()))
+        .clone();
 
     let mut field_declarations = Vec::new();
     let mut load_statements = Vec::new();
@@ -586,20 +602,16 @@ fn generate_struct_for_folder(
 
         let mut sub_field_path = field_path.to_vec();
         sub_field_path.push(field_name.clone());
-        let (subfolder_struct, subfolder_load) = generate_struct_for_folder(
+        let (subfolder_type, subfolder_struct, subfolder_load) = generate_struct_for_folder(
             &new_path,
             subfolder_node,
             &sub_field_path,
+            shapes,
             nested_structs,
             autotiles_out,
             singles_out,
             errors,
         );
-        let subfolder_type = syn::Ident::new(
-            &format!("{}Manager", sanitize_ident(&new_path)),
-            proc_macro2::Span::call_site(),
-        );
-
         field_declarations.push(quote! {
             pub #field_name: #subfolder_type
         });
@@ -608,7 +620,7 @@ fn generate_struct_for_folder(
             #field_name: #subfolder_load
         });
 
-        nested_structs.push(subfolder_struct);
+        nested_structs.extend(subfolder_struct);
     }
 
     let struct_def = quote! {
@@ -623,7 +635,7 @@ fn generate_struct_for_folder(
         }
     };
 
-    (struct_def, instantiation)
+    (struct_name, is_new.then_some(struct_def), instantiation)
 }
 
 #[proc_macro]
@@ -644,10 +656,11 @@ pub fn generate_texture_manager(input: TokenStream) -> TokenStream {
     let mut nested_structs = Vec::new();
     let mut autotiles = Vec::new();
     let mut singles = Vec::new();
-    let (main_struct, main_load) = generate_struct_for_folder(
+    let (_, main_struct, main_load) = generate_struct_for_folder(
         "",
         &root_node,
         &[],
+        &mut HashMap::new(),
         &mut nested_structs,
         &mut autotiles,
         &mut singles,

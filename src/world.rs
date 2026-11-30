@@ -222,6 +222,7 @@ pub struct WorldState {
     pub camera_snap: bool,
     pub room_banner: Option<(String, f32)>,
     hint: Option<(&'static str, f32)>,
+    asleep: bool,
     pub ground_offsets: std::collections::BTreeMap<String, i32>,
     pub world_height: i32,
     pub following_carrots: Vec<FollowingCarrot>,
@@ -343,6 +344,7 @@ impl WorldState {
             camera_snap: true,
             room_banner: None,
             hint: None,
+            asleep: false,
             ground_offsets: std::collections::BTreeMap::new(),
             world_height: 0,
             following_carrots: Vec::new(),
@@ -399,7 +401,7 @@ impl WorldState {
     }
 
     pub fn player_sleeping(&self) -> bool {
-        self.on_bed() && self.player.velocity == Vec2::ZERO && self.player.idle_time >= BED_SLEEP_DELAY
+        self.on_bed() && self.player.velocity == Vec2::ZERO && (self.asleep || self.player.idle_time >= BED_SLEEP_DELAY)
     }
 
     pub fn tv_on(&self, room: &str, id: &str) -> bool {
@@ -592,6 +594,7 @@ impl WorldState {
         self.render_dirty = true;
         self.camera_snap = true;
         self.player = spawn(x, h - y - 2.0);
+        self.asleep = id == self.level.level.start_room;
         let center = self.player.center();
         for c in &mut self.following_carrots {
             c.pos = center;
@@ -919,6 +922,7 @@ impl WorldState {
             };
             input = Input { move_x, ..Input::default() };
         }
+        self.asleep &= input.move_x == 0 && !input.jump_pressed;
         self.player.max_air_jumps = if self.has_double_jump { crate::player::MAX_AIR_JUMPS } else { 0 };
         let pre_v = self.player.velocity;
         for event in self.player.update(&self.terrain, input) {

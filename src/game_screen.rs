@@ -209,7 +209,7 @@ fn smooth_camera_to_target(
     );
 }
 
-fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleeping: bool) -> &'a Texture2D {
+fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleeping: bool, season: Season) -> &'a Texture2D {
     macro_rules! animate {
         ($frames:expr, $frame_length:expr) => {
             &$frames[(player.time / $frame_length) as usize % $frames.len()]
@@ -235,7 +235,10 @@ fn player_sprite<'a>(player: &Player, textures: &'a crate::TextureManager, sleep
         }
     }
 
-    let pt = &textures.player.bunny;
+    let pt = match season {
+        Season::Summer => &textures.player.bunny.summer,
+        Season::Winter => &textures.player.bunny.winter,
+    };
     if player.is_sliding {
         animate!(pt.sliding, SLIDING_FRAME_LENGTH)
     } else if player.on_ground {
@@ -271,12 +274,16 @@ fn render_player(
     shader_locs: &ShaderLocs,
     death_frame: Option<&Texture2D>,
     sleeping: bool,
+    season: Season,
     debug_render: bool,
 ) {
     let rotation = 0.0;
 
-    let pt = &textures.player.bunny;
-    let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures, sleeping));
+    let pt = match season {
+        Season::Summer => &textures.player.bunny.summer,
+        Season::Winter => &textures.player.bunny.winter,
+    };
+    let texture = death_frame.unwrap_or_else(|| player_sprite(player, textures, sleeping, season));
     let rw = 4.0;
     let rh = 4.0;
     let fudge_x = 0.0;
@@ -708,7 +715,7 @@ impl Screen for GameScreen {
         } else if ctx.death_frames.borrow().is_empty() {
             let player = &ws.player;
             let momentum = Vector2::new(player.velocity.x * player.facing_dir as f32, player.velocity.y);
-            *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures, ws.player_sleeping()), momentum);
+            *ctx.death_frames.borrow_mut() = render_frames(rl, thread, player_sprite(player, &ctx.textures, ws.player_sleeping(), ws.season), momentum);
         }
         let death_frames = ctx.death_frames.borrow();
         let mut d = rl.begin_drawing(thread);
@@ -796,7 +803,7 @@ impl Screen for GameScreen {
             let death_frame = ws
                 .death_frame()
                 .map(|i| &death_frames[i])
-                .or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[i]));
+                .or_else(|| ws.respawn_frame().map(|i| &ctx.respawn_frames[ws.season as usize][i]));
             let draw_player = |d2: &mut RaylibMode2D<RaylibDrawHandle>, shader: &mut Shader| {
                 render_player(
                     d2,
@@ -807,6 +814,7 @@ impl Screen for GameScreen {
                     &ctx.render_state.shader_locs,
                     death_frame,
                     ws.player_sleeping(),
+                    ws.season,
                     ctx.debug_enabled,
                 );
             };

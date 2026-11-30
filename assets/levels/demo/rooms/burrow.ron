@@ -135,7 +135,7 @@ Room(
             Spawn(
                 id: "spawn_01",
                 x: 12,
-                y: 5,
+                y: 7,
             ),
             Chair(
                 id: "chair_01",
@@ -508,7 +508,7 @@ Room(
             Spawn(
                 id: "spawn_01",
                 x: 12,
-                y: 5,
+                y: 7,
             ),
             Chair(
                 id: "chair_01",
