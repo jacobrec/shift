@@ -73,7 +73,7 @@ use std::cell::RefCell;
 
 pub struct GameContext {
     pub textures: TextureManager,
-    pub respawn_frames: Vec<Texture2D>,
+    pub respawn_frames: [Vec<Texture2D>; 2],
     pub death_frames: RefCell<Vec<Texture2D>>,
     pub sfx: audio::SfxBank,
     pub music: audio::MusicPlayer,
@@ -105,7 +105,9 @@ impl GameContext {
 
     pub fn with_options(rl: &mut RaylibHandle, thread: &RaylibThread, opts: &StartOptions) -> Self {
         let textures = TextureManager::load(rl, thread);
-        let respawn_frames = effects::death_anim::render_frames(rl, thread, &textures.player.bunny.winter.idle[0], Vector2::zero());
+        let bunny = &textures.player.bunny;
+        let respawn_frames = [&bunny.summer, &bunny.winter]
+            .map(|pt| effects::death_anim::render_frames(rl, thread, &pt.idle[0], Vector2::zero()));
 
         let player_shader = rl.load_shader(
             thread,

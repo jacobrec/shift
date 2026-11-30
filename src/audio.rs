@@ -94,7 +94,7 @@ impl SfxBank {
             .collect();
         step_files.sort();
         let steps = step_files.iter().map(|name| load(&format!("steps/{}", name.trim_end_matches(".wav")), STEP_VOLUME)).collect();
-        SfxBank {
+        let mut bank = SfxBank {
             audio,
             volume: 1.0,
             unmuted_volume: 1.0,
@@ -105,7 +105,9 @@ impl SfxBank {
             steps,
             land: load("landing", LAND_VOLUME),
             respawn: load("respawn", RESPAWN_VOLUME),
-        }
+        };
+        bank.set_volume(0.0);
+        bank
     }
 
     pub fn volume(&self) -> f32 {
