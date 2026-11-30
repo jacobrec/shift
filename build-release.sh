@@ -3,11 +3,13 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$SCRIPT_DIR/release-build"
+export NAME="shift_github_gameoff2026"
+export PNAME="whiterabbitrun"
 
 # Build Linux release
 build_linux() {
     echo "=== Building Linux Release ==="
-    cargo build --release -p wave_github_gameoff2025
+    cargo build --release -p $NAME
 
     echo ""
     echo "=== Preparing Linux release folder ==="
@@ -15,7 +17,7 @@ build_linux() {
     mkdir -p "$BUILD_DIR"
 
     # Copy binary
-    cp "$SCRIPT_DIR/target/release/wave_github_gameoff2025" "$BUILD_DIR/tidalcave"
+    cp "$SCRIPT_DIR/target/release/$NAME" "$BUILD_DIR/$PNAME"
 
     # Copy assets
     cp -r "$SCRIPT_DIR/assets" "$BUILD_DIR/assets"
@@ -26,10 +28,10 @@ build_linux() {
     echo ""
     echo "=== Creating Linux archive ==="
     cd "$SCRIPT_DIR"
-    tar -czvf "tidalcave-linux.tar.gz" -C "$BUILD_DIR" .
+    tar -czvf "$PNAME-linux.tar.gz" -C "$BUILD_DIR" .
 
     rm -rf "$BUILD_DIR"
-    echo "Created: tidalcave-linux.tar.gz"
+    echo "Created: $PNAME-linux.tar.gz"
 }
 
 # Build Windows release
@@ -49,7 +51,7 @@ build_windows() {
         exit 1
     fi
 
-    cargo build --release -p wave_github_gameoff2025 --target x86_64-pc-windows-gnu
+    cargo build --release -p $NAME --target x86_64-pc-windows-gnu
 
     echo ""
     echo "=== Preparing Windows release folder ==="
@@ -57,7 +59,7 @@ build_windows() {
     mkdir -p "$BUILD_DIR"
 
     # Copy binary
-    cp "$SCRIPT_DIR/target/x86_64-pc-windows-gnu/release/wave_github_gameoff2025.exe" "$BUILD_DIR/tidalcave.exe"
+    cp "$SCRIPT_DIR/target/x86_64-pc-windows-gnu/release/$NAME.exe" "$BUILD_DIR/$PNAME.exe"
 
     # Copy assets
     cp -r "$SCRIPT_DIR/assets" "$BUILD_DIR/assets"
@@ -68,14 +70,14 @@ build_windows() {
     echo ""
     echo "=== Creating Windows archive ==="
     cd "$SCRIPT_DIR"
-    zip -r "tidalcave-windows.zip" "$BUILD_DIR"/*
+    zip -r "$PNAME-windows.zip" "$BUILD_DIR"/*
     # Re-add folders with structure
     cd "$BUILD_DIR"
-    zip -r "$SCRIPT_DIR/tidalcave-windows.zip" assets shaders
+    zip -r "$SCRIPT_DIR/$PNAME-windows.zip" assets shaders
 
     cd "$SCRIPT_DIR"
     rm -rf "$BUILD_DIR"
-    echo "Created: tidalcave-windows.zip"
+    echo "Created: $PNAME-windows.zip"
 }
 
 # Parse arguments

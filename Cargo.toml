@@ -1,8 +1,8 @@
 [package]
-name = "wave_github_gameoff2025"
+name = "shift_github_gameoff2026"
 version = "0.1.0"
 edition = "2021"
-default-run = "wave_github_gameoff2025"
+default-run = "shift_github_gameoff2026"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
