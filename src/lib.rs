@@ -185,7 +185,12 @@ pub fn run() {
     rl.set_exit_key(None);
 
     let mut ctx = GameContext::with_options(&mut rl, &thread, &opts);
-    let initial_screen: Box<dyn screen_manager::Screen<Context = GameContext>> = Box::new(GameScreen::new(&ctx).with_intro(std::fs::read_to_string("assets/dialogs/intro.txt").unwrap_or_default()));
+    let first_launch = ctx.storage.read("controls_seen").is_none();
+    if first_launch {
+        let _ = ctx.storage.write("controls_seen", "1");
+    }
+    let intro = std::fs::read_to_string("assets/dialogs/intro.txt").unwrap_or_default();
+    let initial_screen: Box<dyn screen_manager::Screen<Context = GameContext>> = Box::new(GameScreen::new(&ctx).with_intro(intro, first_launch));
     let mut manager = ScreenManager::new(initial_screen, &mut ctx);
 
     while !rl.window_should_close() && !manager.is_empty() {

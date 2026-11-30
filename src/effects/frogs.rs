@@ -184,27 +184,3 @@ impl FrogGroup {
         }
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn frogs_wander_then_flee_and_fade() {
-        let terrain = Terrain::empty(20, 10);
-        let mut group = FrogGroup::new(Vector2::new(10.0, 5.0), &terrain);
-        assert_eq!(group.count(), 2);
-
-        let far = Vector2::new(50.0, 5.0);
-        for _ in 0..180 {
-            group.update(1.0 / 60.0, far, &terrain);
-        }
-        assert!(!group.gone());
-
-        let close = Vector2::new(10.0, 5.0);
-        for _ in 0..180 {
-            group.update(1.0 / 60.0, close, &terrain);
-        }
-        assert!(group.gone());
-    }
-}

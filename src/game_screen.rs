@@ -24,15 +24,16 @@ const VOLUME_ICON_GAP: f32 = 16.0;
 const VOLUME_KNOB_RADIUS: f32 = 12.0;
 const VOLUME_BAR_HEIGHT: f32 = 4.0;
 const VOLUME_BOTTOM_MARGIN: f32 = 40.0;
-const CONTROLS_SIZE: Vector2 = Vector2::new(800.0, 560.0);
-const CONTROLS_ROW_HEIGHT: f32 = 90.0;
-const CONTROLS_ICON_SIZE: f32 = 72.0;
+const CONTROLS_SIZE: Vector2 = Vector2::new(800.0, 640.0);
+const CONTROLS_ROW_HEIGHT: f32 = 72.0;
+const CONTROLS_ICON_SIZE: f32 = 64.0;
 const LANTERN_GLOW: Color = Color::new(190, 240, 120, 90);
 const LANTERN_GLOW_RADIUS: f32 = 4.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum PauseAction {
     Continue,
+    Controls,
     Speed(u32),
     ClearCheckpoint,
     ReturnToBurrow,
@@ -43,6 +44,7 @@ impl PauseAction {
     fn label(self) -> String {
         match self {
             PauseAction::Continue => "Continue".into(),
+            PauseAction::Controls => "Controls".into(),
             PauseAction::Speed(1) => "1x".into(),
             PauseAction::Speed(n) => format!("1/{n}x"),
             PauseAction::ClearCheckpoint => "Clear Checkpoint".into(),
@@ -55,7 +57,8 @@ impl PauseAction {
 fn pause_rows(ws: &crate::world::WorldState) -> Vec<Vec<PauseAction>> {
     let assist_rows = [[1, 2, 3, 4, 6, 8].into_iter().map(PauseAction::Speed).collect(), vec![PauseAction::ClearCheckpoint]];
     let in_burrow = ws.room_id == ws.level.level.start_room;
-    std::iter::once(vec![PauseAction::Continue])
+    [vec![PauseAction::Continue], vec![PauseAction::Controls]]
+        .into_iter()
         .chain(ws.assist.then_some(assist_rows).into_iter().flatten())
         .chain((!in_burrow).then(|| vec![PauseAction::ReturnToBurrow]))
         .chain([vec![PauseAction::Quit]])
@@ -141,6 +144,8 @@ fn draw_controls(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, sw:
         ("Jump", "Space  or  Z", vec![&hints.switch_buttons_down, &hints.switch_buttons_right]),
         ("Shift seasons", "Shift  or  X", vec![&hints.switch_button_l, &hints.switch_button_r]),
         ("Pause", "Esc", vec![]),
+        ("Slow motion", "1-8  (assist)", vec![&hints.switch_dpad_horizontal]),
+        ("Checkpoint", "C  (assist)", vec![&hints.switch_dpad_down]),
     ];
     let panel = draw_panel(d, textures, sw, sh, "Controls");
     for (i, (label, keys, icons)) in rows.iter().enumerate() {
@@ -513,8 +518,8 @@ fn clamp_to_room(camera: &Camera2D, room: Option<&Room>, target: Vector2) -> Vec
 }
 
 impl GameScreen {
-    pub fn with_intro(self, intro: String) -> Self {
-        GameScreen { controls_open: true, intro: Some(intro), ..self }
+    pub fn with_intro(self, intro: String, show_controls: bool) -> Self {
+        GameScreen { controls_open: show_controls, intro: Some(intro), ..self }
     }
 
     pub fn new(ctx: &GameContext) -> Self {
@@ -782,6 +787,10 @@ impl GameScreen {
             return ScreenCommand::None;
         }
         match rows[selected.0][selected.1] {
+            PauseAction::Controls => {
+                self.controls_open = true;
+                ctx.controller.end_step();
+            }
             PauseAction::Speed(n) => ws.speed = n,
             PauseAction::ClearCheckpoint => ws.assist_checkpoint = None,
             PauseAction::Quit => return ScreenCommand::Pop,
@@ -1047,8 +1056,10 @@ impl Screen for GameScreen {
             for group in &ws.frog_groups {
                 group.draw(&mut d2, &ctx.textures, ppw);
             }
-            for v in &views {
-                in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_holes(d2, ctx, v, true));
+            if visual.behind_terrain {
+                for v in &views {
+                    in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, _| draw_holes(d2, ctx, v, true));
+                }
             }
             if !visual.behind_terrain {
                 draw_player(&mut d2, &mut shader);
@@ -1126,7 +1137,7 @@ impl Screen for GameScreen {
             draw_intro(&mut d, &ctx.textures, intro, sw, sh);
         }
 
-        if let Some(selected) = self.pause {
+        if let Some(selected) = self.pause.filter(|_| !self.controls_open) {
             draw_pause_menu(&mut d, &ctx.textures, ws, sw, sh, selected, ctx.sfx.volume());
         }
 
