@@ -382,10 +382,24 @@ pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32
     draw_sprite_px(d, &textures.entities.pocket_watch, x, y, w, 2.0, alpha);
 }
 
-const PICNIC_BASKET_FRAMES: f32 = 7.0;
+pub fn draw_lady_px(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, frame: usize, x: f32, y: f32, w: f32, h: f32, alpha: u8) {
+    let bunny = &textures.player.bunny;
+    let frames = match season {
+        Season::Summer => &bunny.summer.lady_bunny,
+        Season::Winter => &bunny.winter.lady_bunny,
+    };
+    let tex = &frames[frame % frames.len()];
+    d.draw_texture_pro(
+        tex,
+        Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
+        Rectangle::new(x, y, w, h),
+        Vector2::zero(),
+        0.0,
+        with_alpha(Color::WHITE, alpha),
+    );
+}
 
-pub fn draw_picnic_basket_px(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, progress: f32, x: f32, y: f32, w: f32, alpha: u8) {
-    let frame = (progress * (PICNIC_BASKET_FRAMES - 1.0)).round() as usize;
+pub fn draw_picnic_basket_px(d: &mut impl RaylibDraw, textures: &TextureManager, season: Season, frame: usize, x: f32, y: f32, w: f32, alpha: u8) {
     draw_decoration_px(d, textures, "tiles/decorations/picnic_basket", season, frame, x, y, w, w, alpha);
 }
 

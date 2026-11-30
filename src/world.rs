@@ -393,8 +393,13 @@ impl WorldState {
         self.player.on_ground && seat.overlaps(body.shifted(1, 1)) && !seat.overlaps(body)
     }
 
-    pub fn carrot_progress(&self) -> f32 {
-        self.collected_carrots.len() as f32 / self.total_carrots().max(1) as f32
+    pub fn picnic_basket_frame(&self) -> usize {
+        let (collected, total) = (self.collected_carrots.len(), self.total_carrots() as usize);
+        match collected {
+            0 => 0,
+            c if c >= total => 6,
+            c => 1 + c * 5 / total,
+        }
     }
 
     pub fn touching_picnic_basket(&self) -> bool {

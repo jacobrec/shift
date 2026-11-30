@@ -4,7 +4,7 @@ use crate::effects::{Layer, View};
 use crate::terrain::PIXELS_PER_TILE;
 use crate::terrain::CLOUD_SPRITE_OFFSET_PX;
 use level_format::CLOUD_TILES;
-use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_carrot_px, draw_picnic_basket_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_hole_back_px, draw_hole_front_px, draw_layer, VisibleRect};
+use crate::render::{RoomRenderCache, anim_frame, decoration_phase, draw_fill, draw_cloud_px, draw_chair_px, draw_bed_px, draw_tv_px, draw_bounceshroom_px, draw_hideshroom_px, draw_iceshroom_px, draw_backgrounds, draw_carrot_on_tile, draw_bowtie_px, draw_carrot_px, draw_lady_px, draw_picnic_basket_px, draw_double_jump_bowtie_px, draw_jumpshroom_px, draw_decoration_px, draw_hole_back_px, draw_hole_front_px, draw_layer, VisibleRect};
 use crate::{pixels_per_world_unit, GameContext, ShaderLocs};
 use level_format::{exit_edge, Edge, Entity, Room, Season, TileLayer, Trigger};
 use raylib::prelude::*;
@@ -601,7 +601,8 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Bed { .. } => draw_bed_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
-            Entity::PicnicBasket { .. } => draw_picnic_basket_px(d, &ctx.textures, ws.season, ws.carrot_progress(), px, py, pw, 255),
+            Entity::Lady { .. } => draw_lady_px(d, &ctx.textures, ws.season, anim_frame(), px, py, pw, ph, 255),
+            Entity::PicnicBasket { .. } => draw_picnic_basket_px(d, &ctx.textures, ws.season, ws.picnic_basket_frame(), px, py, pw, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::Bounceshroom { rotation, .. } if ws.season == Season::Winter => {

@@ -228,6 +228,7 @@ pub enum Entity {
     Bed { id: String, x: i32, y: i32 },
     Tv { id: String, x: i32, y: i32 },
     PicnicBasket { id: String, x: i32, y: i32 },
+    Lady { id: String, x: i32, y: i32 },
     Exit { id: String, trigger: Trigger, x: i32, y: i32, w: i32, h: i32, to_room: String, to_exit: String },
 }
 
@@ -249,6 +250,7 @@ impl Entity {
             | Entity::Bed { id, .. }
             | Entity::Tv { id, .. }
             | Entity::PicnicBasket { id, .. }
+            | Entity::Lady { id, .. }
             | Entity::Exit { id, .. } => id,
         }
     }
@@ -269,6 +271,7 @@ impl Entity {
             | Entity::Bed { x, y, .. }
             | Entity::Tv { x, y, .. }
             | Entity::PicnicBasket { x, y, .. }
+            | Entity::Lady { x, y, .. }
             | Entity::Exit { x, y, .. } => (x, y),
         }
     }
@@ -289,6 +292,7 @@ impl Entity {
             | Entity::Bed { x, y, .. }
             | Entity::Tv { x, y, .. }
             | Entity::PicnicBasket { x, y, .. }
+            | Entity::Lady { x, y, .. }
             | Entity::Exit { x, y, .. } => {
                 *x = nx;
                 *y = ny;
@@ -302,6 +306,7 @@ impl Entity {
             Entity::Chair { .. } => CHAIR_TILES,
             Entity::Bed { .. } => BED_TILES,
             Entity::Tv { .. } => TV_TILES,
+            Entity::Lady { .. } => (4, 4),
             Entity::Carrot { .. } | Entity::Jumpshroom { .. } | Entity::Birds { .. } | Entity::Frogs { .. } => (1, 1),
             Entity::Decoration { w, h, .. } | Entity::Exit { w, h, .. } => (w, h),
         }
