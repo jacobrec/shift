@@ -24,6 +24,9 @@ const VOLUME_ICON_GAP: f32 = 16.0;
 const VOLUME_KNOB_RADIUS: f32 = 12.0;
 const VOLUME_BAR_HEIGHT: f32 = 4.0;
 const VOLUME_BOTTOM_MARGIN: f32 = 40.0;
+const CONTROLS_SIZE: Vector2 = Vector2::new(800.0, 560.0);
+const CONTROLS_ROW_HEIGHT: f32 = 90.0;
+const CONTROLS_ICON_SIZE: f32 = 72.0;
 const LANTERN_GLOW: Color = Color::new(190, 240, 120, 90);
 const LANTERN_GLOW_RADIUS: f32 = 4.0;
 
@@ -119,6 +122,72 @@ fn draw_volume_slider(d: &mut RaylibDrawHandle, textures: &crate::TextureManager
     d.draw_circle_v(Vector2::new(knob_x, layout.center_y), VOLUME_KNOB_RADIUS, Color::WHITE);
 }
 
+fn draw_patch(d: &mut RaylibDrawHandle, texture: &Texture2D, rect: Rectangle, tint: Color) {
+    let patch = NPatchInfo {
+        source: Rectangle::new(0.0, 0.0, texture.width as f32, texture.height as f32),
+        left: BUTTON_PATCH,
+        top: BUTTON_PATCH,
+        right: BUTTON_PATCH,
+        bottom: BUTTON_PATCH,
+        layout: NPatchLayout::NPATCH_NINE_PATCH,
+    };
+    d.draw_texture_n_patch(texture, patch, rect, Vector2::zero(), 0.0, tint);
+}
+
+fn draw_controls(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, sw: f32, sh: f32) {
+    let hints = &textures.ui.input_hints;
+    let rows = [
+        ("Move", "A / D  or  Arrows", vec![&hints.switch_stick_l]),
+        ("Jump", "Space  or  Z", vec![&hints.switch_buttons_down, &hints.switch_buttons_right]),
+        ("Shift seasons", "Shift  or  X", vec![&hints.switch_button_l, &hints.switch_button_r]),
+        ("Pause", "Esc", vec![]),
+    ];
+    let panel = draw_panel(d, textures, sw, sh, "Controls");
+    for (i, (label, keys, icons)) in rows.iter().enumerate() {
+        let y = panel.y + 110.0 + i as f32 * CONTROLS_ROW_HEIGHT;
+        d.draw_text(label, panel.x as i32 + 40, y as i32 + 16, 32, SPEED_ACTIVE);
+        d.draw_text(keys, panel.x as i32 + 280, y as i32 + 16, 32, Color::WHITE);
+        for (j, icon) in icons.iter().enumerate() {
+            let at = Rectangle::new(panel.x + panel.width - 40.0 - (icons.len() - j) as f32 * CONTROLS_ICON_SIZE, y, CONTROLS_ICON_SIZE, CONTROLS_ICON_SIZE);
+            d.draw_texture_pro(icon, Rectangle::new(0.0, 0.0, icon.width as f32, icon.height as f32), at, Vector2::zero(), 0.0, Color::WHITE);
+        }
+    }
+}
+
+fn draw_intro(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, text: &str, sw: f32, sh: f32) {
+    const SIZE: i32 = 30;
+    let panel = draw_panel(d, textures, sw, sh, "");
+    let max_width = CONTROLS_SIZE.x as i32 - 80;
+    let mut y = panel.y as i32 + 60;
+    for paragraph in text.lines() {
+        let mut line = String::new();
+        for word in paragraph.split_whitespace() {
+            let candidate = if line.is_empty() { word.to_owned() } else { format!("{line} {word}") };
+            if d.measure_text(&candidate, SIZE) > max_width {
+                d.draw_text(&line, panel.x as i32 + 40, y, SIZE, Color::WHITE);
+                y += SIZE + 8;
+                line = word.to_owned();
+            } else {
+                line = candidate;
+            }
+        }
+        d.draw_text(&line, panel.x as i32 + 40, y, SIZE, Color::WHITE);
+        y += SIZE + 8;
+    }
+}
+
+fn draw_panel(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, sw: f32, sh: f32, title: &str) -> Rectangle {
+    let panel = Rectangle::new((sw - CONTROLS_SIZE.x) / 2.0, (sh - CONTROLS_SIZE.y) / 2.0, CONTROLS_SIZE.x, CONTROLS_SIZE.y);
+    d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 160));
+    d.draw_rectangle_rec(panel, Color::new(24, 30, 44, 255));
+    draw_patch(d, &textures.ui.button_border, panel, Color::WHITE);
+    let centered = |d: &RaylibDrawHandle, text: &str, size: i32| panel.x as i32 + (panel.width as i32 - d.measure_text(text, size)) / 2;
+    d.draw_text(title, centered(d, title, 44), panel.y as i32 + 28, 44, Color::WHITE);
+    let prompt = "Press Jump to continue";
+    d.draw_text(prompt, centered(d, prompt, 28), (panel.y + panel.height) as i32 - 56, 28, Color::new(255, 255, 255, 180));
+    panel
+}
+
 fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, ws: &crate::world::WorldState, sw: f32, sh: f32, selected: (usize, usize), volume: f32) {
     d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(0, 0, 0, 160));
     draw_hud(d, textures, ws, sw as i32);
@@ -129,15 +198,7 @@ fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, w
             let active = *action == PauseAction::Speed(ws.speed);
             let tint = if active { SPEED_ACTIVE } else { Color::WHITE };
             let texture = if hovered { &textures.ui.button_filled } else { &textures.ui.button_border };
-            let patch = NPatchInfo {
-                source: Rectangle::new(0.0, 0.0, texture.width as f32, texture.height as f32),
-                left: BUTTON_PATCH,
-                top: BUTTON_PATCH,
-                right: BUTTON_PATCH,
-                bottom: BUTTON_PATCH,
-                layout: NPatchLayout::NPATCH_NINE_PATCH,
-            };
-            d.draw_texture_n_patch(texture, patch, rect, Vector2::zero(), 0.0, tint);
+            draw_patch(d, texture, rect, tint);
             let (label, size) = (action.label(), if row.len() > 1 { SPEED_TEXT_SIZE } else { BUTTON_TEXT_SIZE });
             let x = rect.x as i32 + (rect.width as i32 - d.measure_text(&label, size)) / 2;
             let y = rect.y as i32 + (rect.height as i32 - size) / 2;
@@ -366,6 +427,8 @@ pub struct GameScreen {
     camera_velocity: Vector2,
     screen_width: f32,
     screen_height: f32,
+    controls_open: bool,
+    intro: Option<String>,
     pause: Option<(usize, usize)>,
     pause_mouse: Vector2,
     volume_dragging: bool,
@@ -407,6 +470,10 @@ fn clamp_to_room(camera: &Camera2D, room: Option<&Room>, target: Vector2) -> Vec
 }
 
 impl GameScreen {
+    pub fn with_intro(self, intro: String) -> Self {
+        GameScreen { controls_open: true, intro: Some(intro), ..self }
+    }
+
     pub fn new(ctx: &GameContext) -> Self {
         let (x, y) = player_center_px(ctx);
         GameScreen {
@@ -422,6 +489,8 @@ impl GameScreen {
             pan_offset: Vector2::zero(),
             origin: Vector2::zero(),
             room_id: ctx.world_state.room_id.clone(),
+            controls_open: false,
+            intro: None,
             pause: None,
             pause_mouse: Vector2::zero(),
             volume_dragging: false,
@@ -657,6 +726,18 @@ impl Screen for GameScreen {
         self.camera.offset = Vector2::new(self.screen_width / 2.0, self.screen_height / 2.0);
         if ctx.updating && ctx.world_state.run_started {
             ctx.world_state.play_time += dt;
+        }
+
+        if self.controls_open || self.intro.is_some() {
+            if ctx.controller.jump_pressed {
+                if self.controls_open {
+                    self.controls_open = false;
+                } else {
+                    self.intro = None;
+                }
+            }
+            ctx.controller.end_step();
+            return ScreenCommand::None;
         }
 
         if ctx.controller.pause_pressed {
@@ -921,6 +1002,12 @@ impl Screen for GameScreen {
         let flash = ws.death_flash();
         if flash > 0.0 {
             d.draw_rectangle(0, 0, sw as i32, sh as i32, Color::new(200, 30, 30, (flash * 200.0) as u8));
+        }
+
+        if self.controls_open {
+            draw_controls(&mut d, &ctx.textures, sw, sh);
+        } else if let Some(intro) = &self.intro {
+            draw_intro(&mut d, &ctx.textures, intro, sw, sh);
         }
 
         if let Some(selected) = self.pause {

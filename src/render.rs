@@ -379,7 +379,7 @@ pub fn draw_double_jump_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureMan
 }
 
 pub fn draw_bowtie_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
-    draw_sprite_px(d, &textures.entities.bowtie_of_seasons, x, y, w, 2.0, alpha);
+    draw_sprite_px(d, &textures.entities.pocket_watch, x, y, w, 2.0, alpha);
 }
 
 pub fn draw_jumpshroom_px(d: &mut impl RaylibDraw, textures: &TextureManager, x: f32, y: f32, w: f32, alpha: u8) {
