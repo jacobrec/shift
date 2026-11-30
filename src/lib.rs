@@ -136,11 +136,17 @@ impl GameContext {
         let audio: &'static RaylibAudio = Box::leak(Box::new(RaylibAudio::init_audio_device().expect("audio device")));
         let mut music = audio::MusicPlayer::load(audio);
         music.begin();
+        let storage = storage::FileStorage::new();
+        use storage::Storage;
+        let mut sfx = audio::SfxBank::load(audio);
+        if let Some(levels) = storage.read("volume").and_then(|v| serde_json::from_str(&v).ok()) {
+            sfx.restore(levels);
+        }
         GameContext {
             textures,
             respawn_frames,
             death_frames: RefCell::new(Vec::new()),
-            sfx: audio::SfxBank::load(audio),
+            sfx,
             music: music,
             render_state: GameRenderState {
                 player_shader: RefCell::new(player_shader),
@@ -150,7 +156,7 @@ impl GameContext {
             controller: Controller::new(),
             world_state,
             debug_enabled: false,
-            storage: Box::new(storage::FileStorage::new()),
+            storage: Box::new(storage),
             updating: true,
         }
     }

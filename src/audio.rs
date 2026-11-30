@@ -1,10 +1,10 @@
 use rand::RngExt;
 use raylib::prelude::*;
 
-const JUMP_VOLUME: f32 = 0.5;
+const JUMP_VOLUME: f32 = 1.0;
 const HURT_VOLUME: f32 = 1.0;
 const PICKUP_VOLUME: f32 = 1.0;
-const STEP_VOLUME: f32 = 0.1;
+const STEP_VOLUME: f32 = 0.5;
 const LAND_VOLUME: f32 = 1.0;
 const RESPAWN_VOLUME: f32 = 1.0;
 const SEASON_VOLUME: f32 = 1.0;
@@ -94,7 +94,7 @@ impl SfxBank {
             .collect();
         step_files.sort();
         let steps = step_files.iter().map(|name| load(&format!("steps/{}", name.trim_end_matches(".wav")), STEP_VOLUME)).collect();
-        let mut bank = SfxBank {
+        SfxBank {
             audio,
             volume: 1.0,
             unmuted_volume: 1.0,
@@ -105,13 +105,20 @@ impl SfxBank {
             steps,
             land: load("landing", LAND_VOLUME),
             respawn: load("respawn", RESPAWN_VOLUME),
-        };
-        bank.set_volume(0.0);
-        bank
+        }
     }
 
     pub fn volume(&self) -> f32 {
         self.volume
+    }
+
+    pub fn levels(&self) -> (f32, f32) {
+        (self.volume, self.unmuted_volume)
+    }
+
+    pub fn restore(&mut self, (volume, unmuted): (f32, f32)) {
+        self.set_volume(unmuted);
+        self.set_volume(volume);
     }
 
     pub fn set_volume(&mut self, volume: f32) {

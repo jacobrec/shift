@@ -23,6 +23,7 @@ const VOLUME_ICON_SIZE: f32 = 48.0;
 const VOLUME_ICON_GAP: f32 = 16.0;
 const VOLUME_KNOB_RADIUS: f32 = 12.0;
 const VOLUME_BAR_HEIGHT: f32 = 4.0;
+const VOLUME_STEP: f32 = 0.1;
 const VOLUME_BOTTOM_MARGIN: f32 = 40.0;
 const CONTROLS_SIZE: Vector2 = Vector2::new(800.0, 640.0);
 const CONTROLS_ROW_HEIGHT: f32 = 72.0;
@@ -103,18 +104,19 @@ fn volume_slider_layout(sw: f32, sh: f32) -> VolumeSliderLayout {
     VolumeSliderLayout { icon, track_x0, track_x1, center_y, hit_rect }
 }
 
-fn draw_volume_slider(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, volume: f32, sw: f32, sh: f32) {
+fn draw_volume_slider(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, volume: f32, selected: bool, sw: f32, sh: f32) {
+    let tint = if selected { SPEED_ACTIVE } else { Color::WHITE };
     let layout = volume_slider_layout(sw, sh);
     let icon = if volume > 0.0 { &textures.ui.musicOn } else { &textures.ui.musicOff };
     let src = Rectangle::new(0.0, 0.0, icon.width as f32, icon.height as f32);
-    d.draw_texture_pro(icon, src, layout.icon, Vector2::zero(), 0.0, Color::WHITE);
+    d.draw_texture_pro(icon, src, layout.icon, Vector2::zero(), 0.0, tint);
 
     let knob_x = layout.track_x0 + volume * (layout.track_x1 - layout.track_x0);
     d.draw_line_ex(
         Vector2::new(layout.track_x0, layout.center_y),
         Vector2::new(knob_x, layout.center_y),
         VOLUME_BAR_HEIGHT,
-        Color::WHITE,
+        tint,
     );
     d.draw_line_ex(
         Vector2::new(knob_x, layout.center_y),
@@ -122,7 +124,7 @@ fn draw_volume_slider(d: &mut RaylibDrawHandle, textures: &crate::TextureManager
         VOLUME_BAR_HEIGHT,
         Color::new(255, 255, 255, 100),
     );
-    d.draw_circle_v(Vector2::new(knob_x, layout.center_y), VOLUME_KNOB_RADIUS, Color::WHITE);
+    d.draw_circle_v(Vector2::new(knob_x, layout.center_y), VOLUME_KNOB_RADIUS, tint);
 }
 
 fn draw_patch(d: &mut RaylibDrawHandle, texture: &Texture2D, rect: Rectangle, tint: Color) {
@@ -248,7 +250,7 @@ fn draw_pause_menu(d: &mut RaylibDrawHandle, textures: &crate::TextureManager, w
             d.draw_text(&label, x, y, size, if hovered { BUTTON_TEXT_HOVER } else { tint });
         }
     }
-    draw_volume_slider(d, textures, volume, sw, sh);
+    draw_volume_slider(d, textures, volume, selected.0 == rows.len(), sw, sh);
 }
 
 const DEFAULT_SPRITE_PALLETTE: &[f32; 4] = &[172.0 / 255.0, 50.0 / 255.0, 50.0 / 255.0, 1.0];
@@ -480,6 +482,7 @@ pub struct GameScreen {
     pause: Option<(usize, usize)>,
     pause_mouse: Vector2,
     volume_dragging: bool,
+    saved_volume: (f32, f32),
     ambient: crate::effects::Ambient,
     pan_from: Option<Vector2>,
     pan_offset: Vector2,
@@ -547,6 +550,7 @@ impl GameScreen {
             pause: None,
             pause_mouse: Vector2::zero(),
             volume_dragging: false,
+            saved_volume: ctx.sfx.levels(),
             screen_width: 1600.0,
             screen_height: 900.0,
         }
@@ -773,9 +777,21 @@ impl GameScreen {
         let ws = &mut ctx.world_state;
         let rows = pause_rows(ws);
         let buttons = pause_buttons(&rows, self.screen_width, self.screen_height);
-        let new_row = (row.min(rows.len() - 1) as i32 + c.menu_step).rem_euclid(rows.len() as i32) as usize;
-        let mut col = if new_row == row { col.min(rows[row].len() - 1) } else { rows[new_row].iter().position(|a| *a == PauseAction::Speed(ws.speed)).unwrap_or(0) };
-        col = (col as i32 + c.menu_side).rem_euclid(rows[new_row].len() as i32) as usize;
+        let width = |r: usize| rows.get(r).map_or(1, Vec::len);
+        let last = rows.len() - 1;
+        let new_row = match c.menu_step {
+            1 if row > last => 0,
+            1 => row + 1,
+            -1 if row == 0 => last,
+            -1 => (row - 1).min(last),
+            _ => row.min(rows.len()),
+        };
+        let mut col = if new_row == row { col.min(width(row) - 1) } else { rows.get(new_row).and_then(|r| r.iter().position(|a| *a == PauseAction::Speed(ws.speed))).unwrap_or(0) };
+        if new_row == rows.len() {
+            ctx.sfx.set_volume(ctx.sfx.volume() + c.menu_side as f32 * VOLUME_STEP);
+        } else {
+            col = (col as i32 + c.menu_side).rem_euclid(width(new_row) as i32) as usize;
+        }
         let mut selected = (new_row, col);
         if c.mouse != self.pause_mouse {
             self.pause_mouse = c.mouse;
@@ -783,8 +799,12 @@ impl GameScreen {
             selected = buttons.iter().enumerate().find_map(|(r, rects)| hit(r, rects)).unwrap_or(selected);
         }
         self.pause = Some(selected);
-        let clicked = c.click && buttons[selected.0][selected.1].check_collision_point_rec(c.mouse);
+        let clicked = c.click && buttons.get(selected.0).is_some_and(|r| r[selected.1].check_collision_point_rec(c.mouse));
         if !(c.confirm_pressed || clicked) {
+            return ScreenCommand::None;
+        }
+        if selected.0 == rows.len() {
+            ctx.sfx.toggle_mute();
             return ScreenCommand::None;
         }
         match rows[selected.0][selected.1] {
@@ -867,7 +887,13 @@ impl Screen for GameScreen {
             ctx.controller.end_step();
         }
         if let Some(selected) = self.pause {
-            return self.update_pause(selected, ctx);
+            let command = self.update_pause(selected, ctx);
+            let levels = ctx.sfx.levels();
+            if !self.volume_dragging && levels != self.saved_volume {
+                self.saved_volume = levels;
+                let _ = ctx.storage.write("volume", &serde_json::to_string(&levels).unwrap_or_default());
+            }
+            return command;
         }
 
         if ctx.updating {
