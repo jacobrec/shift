@@ -12,9 +12,9 @@ web/*.data
 
 # Release build artifacts
 release-build/
-tidalcave-linux.tar.gz
-tidalcave-windows.zip
-waves-web.tar.gz
+*-linux.tar.gz
+*-windows.zip
+*-web.tar.gz
 
 # Generated sprites (exported from aseprite)
 assets/gfx/**/*.png

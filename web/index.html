@@ -15,24 +15,24 @@
             min-height: 100vh;
             font-family: Arial, sans-serif;
         }
-        
+
         #game-container {
             display: flex;
             flex-direction: column;
             align-items: center;
         }
-        
+
         #canvas {
             border: 2px solid #4a4a6a;
             border-radius: 4px;
         }
-        
+
         #loading {
             color: #ffffff;
             font-size: 24px;
             margin-bottom: 20px;
         }
-        
+
         #progress {
             width: 400px;
             height: 20px;
@@ -41,14 +41,14 @@
             overflow: hidden;
             margin-bottom: 20px;
         }
-        
+
         #progress-bar {
             height: 100%;
             background-color: #5b6ee1;
             width: 0%;
             transition: width 0.3s ease;
         }
-        
+
         .hidden {
             display: none !important;
         }
@@ -56,7 +56,7 @@
 </head>
 <body>
     <div id="game-container">
-        <div id="loading">Loading Tidalcave...</div>
+        <div id="loading">Loading White Rabbit Run...</div>
         <div id="progress">
             <div id="progress-bar"></div>
         </div>
@@ -73,7 +73,7 @@
                 document.getElementById('loading').classList.add('hidden');
                 document.getElementById('progress').classList.add('hidden');
                 document.getElementById('canvas').classList.remove('hidden');
-                
+
                 // Prevent right-click context menu on the canvas
                 document.getElementById('canvas').addEventListener('contextmenu', function(e) {
                     e.preventDefault();
@@ -85,7 +85,7 @@
                 if (text) {
                     loading.textContent = text;
                 }
-                
+
                 // Parse progress from emscripten status messages
                 var match = text.match(/([0-9.]+)\/([0-9.]+)/);
                 if (match) {
@@ -103,7 +103,7 @@
             }
         };
     </script>
-    <script src="wave_github_gameoff2025.data.js"></script>
-    <script src="wave_github_gameoff2025.js"></script>
+    <script src="shift_github_gameoff2026.data.js"></script>
+    <script src="shift_github_gameoff2026.js"></script>
 </body>
 </html>
