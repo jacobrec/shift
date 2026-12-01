@@ -294,7 +294,7 @@ Room(
         Decoration(
             id: "decoration_01",
             image: "tiles/decorations/mailbox",
-            x: 8,
+            x: 5,
             y: 3,
             w: 1,
             h: 2,
