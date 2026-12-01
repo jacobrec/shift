@@ -1081,6 +1081,9 @@ impl Screen for GameScreen {
             for flock in &ws.flocks {
                 flock.draw(&mut d2, &ctx.textures, ppw);
             }
+            for smoke in &ws.smokes {
+                smoke.draw(&mut d2, ppw);
+            }
             for group in &ws.frog_groups {
                 group.draw(&mut d2, &ctx.textures, ppw);
             }

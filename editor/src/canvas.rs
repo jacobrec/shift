@@ -961,6 +961,10 @@ impl Editor {
                     game::render::draw_bounceshroom_px(d, env.textures, 0, *rotation, r.x, r.y, r.width, r.height, a);
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(220, 60, 90, 255), a));
                 }
+                Entity::Smoke { .. } => {
+                    crate::palette::draw_smoke_marker(d, r, a);
+                    d.draw_rectangle_lines_ex(r, 1.0, fade(Color::new(170, 170, 180, 255), a));
+                }
                 Entity::Cloud { direction, .. } => draw_cloud_marker(d, env.textures, r, *direction, a),
                 Entity::Chair { .. } => {
                     game::render::draw_chair_px(d, env.textures, r.x, r.y, r.width, r.height, a);

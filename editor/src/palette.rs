@@ -388,6 +388,7 @@ impl Editor {
                     let tex = &env.textures.entities.frog[0];
                     d.draw_texture_pro(tex, Rectangle::new(4.0, 8.0, 8.0, 8.0), ir, Vector2::zero(), 0.0, Color::WHITE);
                 }
+                EntityKind::Smoke => draw_smoke_marker(d, ir, 255),
                 EntityKind::Cloud => game::render::draw_cloud_px(d, env.textures, ir.x, ir.y + ir.height / 4.0, ir.width, ir.height / 2.0, 255),
                 EntityKind::Chair => game::render::draw_chair_px(d, env.textures, ir.x, ir.y, ir.width, ir.height, 255),
                 EntityKind::Bed => game::render::draw_bed_px(d, env.textures, ir.x, ir.y + ir.height * 0.3, ir.width, ir.height * 0.4, 255),
@@ -441,5 +442,16 @@ impl Row {
             Row::Folder(_) => 20.0,
             Row::Sheet(_) => ROW_H,
         }
+    }
+}
+
+pub fn draw_smoke_marker(d: &mut impl RaylibDraw, r: Rectangle, alpha: u8) {
+    let a = alpha as f32 / 255.0;
+    for (i, (dx, size)) in [(0.0, 0.3), (0.12, 0.4), (-0.1, 0.5)].into_iter().enumerate() {
+        let s = r.width * size;
+        let cx = r.x + r.width * (0.5 + dx);
+        let cy = r.y + r.height * (0.75 - i as f32 * 0.28);
+        let shade = (230 - i * 30) as u8;
+        d.draw_rectangle((cx - s / 2.0) as i32, (cy - s / 2.0) as i32, s as i32, s as i32, Color::new(shade, shade, shade, ((200 - i * 40) as f32 * a) as u8));
     }
 }

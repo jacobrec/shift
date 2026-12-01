@@ -234,6 +234,7 @@ pub struct WorldState {
     pub sfx: Vec<crate::audio::Sfx>,
     pub flocks: Vec<crate::effects::BirdFlock>,
     pub frog_groups: Vec<crate::effects::FrogGroup>,
+    pub smokes: Vec<crate::effects::Smoke>,
     bounce_cooldown: f32,
     bounce_anim: Option<(String, f32)>,
     hideshroom_timers: std::collections::BTreeMap<(String, String), f32>,
@@ -359,6 +360,7 @@ impl WorldState {
             sfx: Vec::new(),
             flocks: Vec::new(),
             frog_groups: Vec::new(),
+            smokes: Vec::new(),
             bounce_cooldown: 0.0,
             bounce_anim: None,
             hideshroom_timers: std::collections::BTreeMap::new(),
@@ -738,6 +740,18 @@ impl WorldState {
                 .collect(),
             None => Vec::new(),
         };
+        self.smokes = match self.level.rooms.get(&self.room_id) {
+            Some(room) => room
+                .entities
+                .get(self.season)
+                .iter()
+                .filter_map(|e| match e {
+                    Entity::Smoke { x, y, .. } => Some(crate::effects::Smoke::new(Vector2::new(*x as f32 + 0.5, (room.height - y) as f32 - 0.5))),
+                    _ => None,
+                })
+                .collect(),
+            None => Vec::new(),
+        };
         self.frog_groups = match self.level.rooms.get(&self.room_id) {
             Some(room) => room
                 .entities
@@ -893,6 +907,9 @@ impl WorldState {
             group.update(dt, player_center, &self.terrain);
         }
         self.frog_groups.retain(|g| !g.gone());
+        for smoke in &mut self.smokes {
+            smoke.update(dt);
+        }
         if let Some((_, t)) = &mut self.bounce_anim {
             *t += dt;
             if *t >= BOUNCE_ANIM_TIME {

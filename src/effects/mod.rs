@@ -6,6 +6,7 @@ pub mod dust_puff;
 pub mod frogs;
 pub mod parallax;
 pub mod pollen;
+pub mod smoke;
 pub mod snowfall;
 pub mod sprinkles;
 
@@ -20,6 +21,7 @@ pub use dust_puff::DustPuff;
 pub use frogs::FrogGroup;
 pub use parallax::{Layer, View};
 pub use pollen::Pollen;
+pub use smoke::Smoke;
 pub use snowfall::Snowfall;
 pub use sprinkles::{Sprinkles, CARROT_PALETTE};
 
