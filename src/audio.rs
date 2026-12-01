@@ -57,6 +57,7 @@ impl MusicPlayer {
     pub fn begin(&mut self) {
         self.summer.looping = true;
         self.winter.looping = true;
+        self.in_summer = false;
         self.summer.set_volume(0.0);
         self.winter.set_volume(self.volume);
         self.summer.play_stream();

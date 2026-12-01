@@ -135,7 +135,6 @@ impl GameContext {
 
         let audio: &'static RaylibAudio = Box::leak(Box::new(RaylibAudio::init_audio_device().expect("audio device")));
         let mut music = audio::MusicPlayer::load(audio);
-        music.begin();
         let storage = storage::platform();
         let mut sfx = audio::SfxBank::load(audio);
         if let Some(levels) = storage.read("volume").and_then(|v| serde_json::from_str(&v).ok()) {

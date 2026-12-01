@@ -870,6 +870,8 @@ impl Screen for GameScreen {
                     self.controls_open = false;
                 } else {
                     self.intro = None;
+                    ctx.music.begin();
+                    ctx.music.season();
                     if std::mem::take(&mut self.ending) {
                         self.finish_open = true;
                         crate::storage::save_run(ctx.storage.as_ref(), ctx.world_state.run_record());
