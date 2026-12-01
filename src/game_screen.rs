@@ -605,7 +605,7 @@ fn draw_entities(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView, fr
             Entity::Chair { .. } => draw_chair_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Bed { .. } => draw_bed_px(d, &ctx.textures, px, py, pw, ph, 255),
             Entity::Tv { id, .. } => draw_tv_px(d, &ctx.textures, ws.tv_on(view.id, id), px, py, pw, ph, 255),
-            Entity::Lady { .. } => draw_lady_px(d, &ctx.textures, ws.season, anim_frame(), px, py, pw, ph, 255),
+            Entity::Lady { .. } => draw_lady_px(d, &ctx.textures, ws.season, anim_frame() / 2, px, py, pw, ph, 255),
             Entity::PicnicBasket { .. } => draw_picnic_basket_px(d, &ctx.textures, ws.season, ws.picnic_basket_frame(), px, py, pw, 255),
             Entity::Bowtie { .. } if !ws.has_bowtie => draw_bowtie_px(d, &ctx.textures, px, py, pw, 255),
             Entity::DoubleJumpBowtie { .. } if !ws.has_double_jump => draw_double_jump_bowtie_px(d, &ctx.textures, px, py, pw, 255),
@@ -997,7 +997,7 @@ impl Screen for GameScreen {
             for v in &views {
                 let Some(cache) = v.cache else { continue };
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
-                    draw_layer(&mut d2.begin_shader_mode(&mut bg_shader), cache, &ctx.textures, TileLayer::Background, visible, Color::WHITE);
+                    draw_layer(&mut d2.begin_shader_mode(&mut bg_shader), cache, &ctx.textures, TileLayer::Background, visible, Color::GRAY);
                     draw_lantern_glow(&mut d2.begin_blend_mode(BlendMode::BLEND_ADDITIVE), ctx, v);
                 });
             }
