@@ -865,6 +865,9 @@ impl Screen for GameScreen {
         self.at_basket = touching_basket;
 
         if self.controls_open || self.intro.is_some() {
+            let (px, py) = player_center_px(ctx);
+            self.camera.target = clamp_to_room(&self.camera, ctx.world_state.room(), Vector2::new(px, py));
+            self.camera_velocity = Vector2::zero();
             if ctx.controller.jump_pressed {
                 if self.controls_open {
                     self.controls_open = false;
