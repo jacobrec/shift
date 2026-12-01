@@ -1,4 +1,5 @@
 use rand::RngExt;
+use level_format::Season;
 use raylib::prelude::*;
 
 const JUMP_VOLUME: f32 = 1.0;
@@ -54,14 +55,12 @@ impl MusicPlayer {
         }
     }
 
-    pub fn begin(&mut self) {
+    pub fn begin(&mut self, season: Season) {
         self.summer.looping = true;
         self.winter.looping = true;
-        self.in_summer = false;
-        self.summer.set_volume(0.0);
-        self.winter.set_volume(self.volume);
         self.summer.play_stream();
         self.winter.play_stream();
+        self.set_season(season);
     }
 
     pub fn update(&self) {
@@ -69,15 +68,11 @@ impl MusicPlayer {
         self.summer.update_stream();
     }
 
-    pub fn season(&mut self) {
-        self.in_summer = !self.in_summer;
-        if self.in_summer {
-            self.summer.set_volume(0.0);
-            self.winter.set_volume(self.volume);
-        } else {
-            self.summer.set_volume(self.volume);
-            self.winter.set_volume(0.0);
-        }
+    pub fn set_season(&mut self, season: Season) {
+        self.in_summer = season == Season::Summer;
+        let (summer, winter) = if self.in_summer { (self.volume, 0.0) } else { (0.0, self.volume) };
+        self.summer.set_volume(summer);
+        self.winter.set_volume(winter);
     }
 }
 

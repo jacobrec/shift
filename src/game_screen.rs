@@ -870,8 +870,7 @@ impl Screen for GameScreen {
                     self.controls_open = false;
                 } else {
                     self.intro = None;
-                    ctx.music.begin();
-                    ctx.music.season();
+                    ctx.music.begin(ctx.world_state.season);
                     if std::mem::take(&mut self.ending) {
                         self.finish_open = true;
                         crate::storage::save_run(ctx.storage.as_ref(), ctx.world_state.run_record());
@@ -906,7 +905,7 @@ impl Screen for GameScreen {
             match s {
                 crate::audio::Sfx::Season => {
                     ctx.sfx.play(s);
-                    ctx.music.season()
+                    ctx.music.set_season(ctx.world_state.season)
                 },
                 _ => ctx.sfx.play(s)
             }
@@ -1069,9 +1068,9 @@ impl Screen for GameScreen {
                         draw_clouds(d2, ctx);
                     }
                     let Some(cache) = v.cache else { return };
-                    draw_layer(d2, cache, &ctx.textures, TileLayer::Midground, visible, Color::WHITE);
                     draw_layer(d2, cache, &ctx.textures, TileLayer::Decoration, visible, Color::WHITE);
                     draw_decorations(d2, ctx, v);
+                    draw_layer(d2, cache, &ctx.textures, TileLayer::Midground, visible, Color::WHITE);
                 });
             }
             for (i, c) in ws.following_carrots.iter().enumerate() {
