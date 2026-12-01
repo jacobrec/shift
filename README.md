@@ -6,17 +6,12 @@ screens stitched together for a level. One single level is the goal for the
 month. Character is a bunny. Collectable "carrots"
 
 
-
 ## TODO:
 ### Tilesets
-- Dirt tile
-- Stone tiles
 - Thin branches for background
+- Make snow look less like winter grass
 
 ### Animations
-- Going through holes
-- Ending scene
-- Begining scene
 - More idle animations
 
 ### Effects
@@ -26,10 +21,5 @@ month. Character is a bunny. Collectable "carrots"
 - Fixed path moving platforms
 - Hitbox tweaks: feels unfair (maybe octagon? Maybe pixel perfect)
 
-### Level design
-- Finish forest
-- Finish waterfall
-
 ### Music
-- Menu song
-- Background song
+- Burrow song
