@@ -362,7 +362,7 @@ impl Editor {
             let ir = rect(x + 4.0, y + 4.0, 32.0, 32.0);
             match kind {
                 EntityKind::Spawn => {
-                    let tex = &env.textures.player.bunny.idle[0];
+                    let tex = &env.textures.player.bunny.winter.idle[0];
                     d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), ir, Vector2::zero(), 0.0, Color::WHITE);
                 }
                 EntityKind::Carrot => draw_carrot_px(d, env.textures, ir.x + 4.0, ir.y + 4.0, 24.0, 24.0, 255),

@@ -908,7 +908,7 @@ impl Editor {
             return;
         }
         let r = self.cell_rect(*x, *y, 2, 2);
-        let tex = &env.textures.player.bunny.idle[0];
+        let tex = &env.textures.player.bunny.winter.idle[0];
         d.draw_texture_pro(tex, Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32), r, Vector2::zero(), 0.0, Color::new(255, 255, 255, a));
         d.draw_rectangle_lines_ex(r, 2.0, fade(ORANGE, a));
         text(d, "Test spawn", r.x, r.y - 14.0, fade(ORANGE, a));
@@ -995,7 +995,7 @@ impl Editor {
                     d.draw_rectangle_lines_ex(r, 1.0, fade(Color::WHITE, a / 3));
                 }
                 Entity::Spawn { .. } => {
-                    let tex = &env.textures.player.bunny.idle[0];
+                    let tex = &env.textures.player.bunny.winter.idle[0];
                     d.draw_texture_pro(
                         tex,
                         Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),
@@ -1118,7 +1118,7 @@ impl Editor {
         }
         let (px, py) = env.ws.player_room_pos();
         let r = self.rect_f(px, py, 2.0, 2.0);
-        let tex = &env.textures.player.bunny.idle[0];
+        let tex = &env.textures.player.bunny.winter.idle[0];
         d.draw_texture_pro(
             tex,
             Rectangle::new(0.0, 0.0, tex.width as f32, tex.height as f32),

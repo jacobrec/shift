@@ -75,7 +75,7 @@ Room(
                 "ddddddddd..........................................ddddd...ddddd",
                 "ddddddddd...........................................dddd...ddddd",
                 "ddddddd.............................................dddd...ddddd",
-                "ddddddd..............................................ddd...ddddd",
+                "dddddd...............................................ddd...ddddd",
                 "dddddd............#%%%ddddddddddddddddddddd............d...ddddd",
                 "dddddd.................................dddddddd............ddddd",
                 "dddddd..................................dddddddddd.........ddddd",
@@ -118,7 +118,7 @@ Room(
                 "ddddddddd..........................................dddddsssddddd",
                 "ddddddddd...........................................ddddsssddddd",
                 "ddddddd.............................................ddddsssddddd",
-                "ddddddd..............................................dddsssddddd",
+                "dddddd...............................................dddsssddddd",
                 "dddddd............#%%%ddddddddddddddddddddd............dsssddddd",
                 "dddddd.................................ddddddddssssssssssssddddd",
                 "dddddd..................................ddddddddddsssssssssddddd",
@@ -134,7 +134,7 @@ Room(
         summer: [
             Spawn(
                 id: "spawn_01",
-                x: 12,
+                x: 10,
                 y: 7,
             ),
             Chair(
@@ -419,22 +419,6 @@ Room(
                 w: 1,
                 h: 1,
             ),
-            Decoration(
-                id: "decoration_41",
-                image: "tiles/decorations/drawer_top",
-                x: 6,
-                y: 6,
-                w: 1,
-                h: 1,
-            ),
-            Decoration(
-                id: "decoration_42",
-                image: "tiles/decorations/drawer_top",
-                x: 7,
-                y: 6,
-                w: 1,
-                h: 1,
-            ),
             Bowtie(
                 id: "bowtie_01",
                 x: 6,
@@ -456,14 +440,6 @@ Room(
                 x: 31,
                 y: 5,
                 w: 1,
-                h: 2,
-            ),
-            Decoration(
-                id: "decoration_17",
-                image: "tiles/decorations/bed",
-                x: 10,
-                y: 5,
-                w: 5,
                 h: 2,
             ),
             Decoration(
@@ -499,15 +475,15 @@ Room(
                 h: 3,
             ),
             Bed(
-                id: "bed_02",
-                x: 10,
+                id: "bed_01",
+                x: 8,
                 y: 5,
             ),
         ],
         winter: [
             Spawn(
                 id: "spawn_01",
-                x: 12,
+                x: 10,
                 y: 7,
             ),
             Chair(
@@ -789,22 +765,6 @@ Room(
                 image: "tiles/decorations/drawer_left",
                 x: 6,
                 y: 5,
-                w: 1,
-                h: 1,
-            ),
-            Decoration(
-                id: "decoration_41",
-                image: "tiles/decorations/drawer_top",
-                x: 6,
-                y: 6,
-                w: 1,
-                h: 1,
-            ),
-            Decoration(
-                id: "decoration_42",
-                image: "tiles/decorations/drawer_top",
-                x: 7,
-                y: 6,
                 w: 1,
                 h: 1,
             ),
@@ -865,7 +825,7 @@ Room(
             ),
             Bed(
                 id: "bed_01",
-                x: 10,
+                x: 8,
                 y: 5,
             ),
         ],
