@@ -99,7 +99,7 @@ Room(
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggggggggggg",
                 "gggggggggggggggggggggggggggggggggggggggggggggggg",
-                "ggg..................................ggggggggggg",
+                "ggg...................................gggggggggg",
                 "ggg.......................................gggggg",
                 "ggg.........................................gggg",
                 "ggg................&...&...&...&...&.........ggg",
@@ -146,7 +146,7 @@ Room(
             rows: [
                 "gggggggggggggggggggggggggggggggggggggggggggggggg",
                 "gggggggggggggggggggggggggggggggggggggggggggggggg",
-                "ggg..................................ggggggggggg",
+                "ggg...................................gggggggggg",
                 "ggg.......................................gggggg",
                 "ggg.........................................gggg",
                 "ggg................&...&...&...&...&.........ggg",
