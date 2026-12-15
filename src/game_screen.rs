@@ -30,6 +30,8 @@ const CONTROLS_ROW_HEIGHT: f32 = 72.0;
 const CONTROLS_ICON_SIZE: f32 = 64.0;
 const LANTERN_GLOW: Color = Color::new(190, 240, 120, 90);
 const LANTERN_GLOW_RADIUS: f32 = 4.0;
+const TV_GLOW: Color = Color::new(255, 255, 255, 120);
+const TV_GLOW_RADIUS: f32 = 6.0;
 
 #[derive(Clone, Copy, PartialEq)]
 enum PauseAction {
@@ -671,9 +673,26 @@ fn draw_lantern_glow(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView
         }
         let phase = decoration_phase(*x, *y) as f32;
         let flicker = 0.9 + 0.05 * (t * 11.0 + phase).sin() + 0.05 * (t * 27.3 + phase * 1.7).sin();
-        let (cx, cy) = ((*x as f32 + *w as f32 / 2.0) * ppw, (view.room.height as f32 - *y as f32 - *h as f32 / 2.0) * ppw);
+        let (cx, cy) = ((*x as f32 + *w as f32 / 2.0) * ppw, (view.room.height as f32 - *y as f32 - (*h as f32 - 1.0) / 2.0) * ppw);
         let glow = Color::new(LANTERN_GLOW.r, LANTERN_GLOW.g, LANTERN_GLOW.b, (LANTERN_GLOW.a as f32 * flicker) as u8);
         d.draw_circle_gradient(cx as i32, cy as i32, LANTERN_GLOW_RADIUS * ppw * flicker, glow, Color::BLANK);
+    }
+}
+
+fn draw_tv_glow(d: &mut impl RaylibDraw, ctx: &GameContext, view: &RoomView) {
+    let ppw = pixels_per_world_unit();
+    let ws = &ctx.world_state;
+    let t = unsafe { raylib::ffi::GetTime() } as f32;
+    for e in view.room.entities.get(ctx.world_state.season) {
+        let Entity::Tv { id, x, y } = e else { continue };
+        let is_on = ws.tv_on(view.id, id);
+        if is_on {
+            let phase = decoration_phase(*x, *y) as f32;
+            let flicker = 0.9 + 0.07 * (t * 21.0 + phase).sin() + 0.05 * (t * 34.2 + phase * 2.2).sin();
+            let (cx, cy) = ((*x as f32 + 1.0) * ppw, (view.room.height as f32 - *y as f32 - 1.0) * ppw);
+            let glow = Color::new(TV_GLOW.r, TV_GLOW.g, TV_GLOW.b, (TV_GLOW.a as f32 * flicker) as u8);
+            d.draw_circle_gradient(cx as i32, cy as i32, TV_GLOW_RADIUS * ppw * flicker, glow, Color::BLANK);
+        }   
     }
 }
 
@@ -1001,6 +1020,7 @@ impl Screen for GameScreen {
                 in_room(&mut d2, &self.camera, sw, sh, v.origin, |d2, visible| {
                     draw_layer(&mut d2.begin_shader_mode(&mut bg_shader), cache, &ctx.textures, TileLayer::Background, visible, Color::GRAY);
                     draw_lantern_glow(&mut d2.begin_blend_mode(BlendMode::BLEND_ADDITIVE), ctx, v);
+                    draw_tv_glow(&mut d2.begin_blend_mode(BlendMode::BLEND_ADDITIVE), ctx, v);
                 });
             }
         }
