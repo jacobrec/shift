@@ -10,10 +10,10 @@ pub struct Ratings {
 
 pub fn rate(deaths: u32, seconds: f32, carrots: u32, total_carrots: u32) -> Ratings {
     const MINUTE: f32 = 60.0;
-    let deaths = [1000, 500, 100, 25, 1].iter().filter(|&&t| deaths < t).count();
-    let time = [180.0 * MINUTE, 120.0 * MINUTE, 60.0 * MINUTE, 30.0 * MINUTE, 15.0 * MINUTE].iter().filter(|&&t| seconds < t).count();
+    let deaths = [1000, 500, 100, 50, 25].iter().filter(|&&t| deaths <= t).count();
+    let time = [180.0 * MINUTE, 120.0 * MINUTE, 60.0 * MINUTE, 45.0 * MINUTE, 30.0 * MINUTE].iter().filter(|&&t| seconds <= t).count();
     let n = total_carrots;
-    let carrots = [n.div_ceil(4), n.div_ceil(2), (3 * n).div_ceil(4), n.saturating_sub(1), n].iter().filter(|&&t| carrots >= t).count();
+    let carrots = [n.div_ceil(4), n.div_ceil(2), (3 * n).div_ceil(4), (7 * n).div_ceil(8), n].iter().filter(|&&t| carrots >= t).count();
     let overall = if deaths + time + carrots == 15 { 5 } else { (((deaths + time + carrots) as f32 / 3.0).round() as usize).min(4) };
     Ratings { deaths, time, carrots, overall }
 }
