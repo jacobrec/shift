@@ -19,7 +19,7 @@ const STICK_DEADZONE: f32 = 0.3;
 pub struct Controller {
     pub jump_pressed: bool,
     pub jump_held: bool,
-    pub up_pressed: bool,
+    pub down_pressed: bool,
     pub shift_pressed: bool,
     pub checkpoint_pressed: bool,
     pub speed_key: Option<u32>,
@@ -41,7 +41,7 @@ impl Controller {
         Controller {
             jump_pressed: false,
             jump_held: false,
-            up_pressed: false,
+            down_pressed: false,
             shift_pressed: false,
             checkpoint_pressed: false,
             speed_key: None,
@@ -65,8 +65,8 @@ impl Controller {
         self.jump_held =
             rl.is_key_down(KeyboardKey::KEY_SPACE) || rl.is_key_down(KeyboardKey::KEY_Z);
 
-        self.up_pressed |=
-            rl.is_key_pressed(KeyboardKey::KEY_W) || rl.is_key_pressed(KeyboardKey::KEY_UP);
+        self.down_pressed |=
+            rl.is_key_pressed(KeyboardKey::KEY_S) || rl.is_key_pressed(KeyboardKey::KEY_DOWN);
         self.shift_pressed |= rl.is_key_pressed(KeyboardKey::KEY_LEFT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_RIGHT_SHIFT)
             || rl.is_key_pressed(KeyboardKey::KEY_X);
@@ -140,7 +140,7 @@ impl Controller {
             self.input_dir.x = dir.x;
         }
         self.input_dir.y = (self.input_dir.y + dir.y).clamp(-1.0, 1.0);
-        self.up_pressed |= step < 0;
+        self.down_pressed |= step < 0;
         self.menu_step = (self.menu_step + step).clamp(-1, 1);
         self.menu_side = (self.menu_side + side).clamp(-1, 1);
 
@@ -167,7 +167,7 @@ impl Controller {
 
     pub fn end_step(&mut self) {
         self.jump_pressed = false;
-        self.up_pressed = false;
+        self.down_pressed = false;
         self.shift_pressed = false;
         self.checkpoint_pressed = false;
     }

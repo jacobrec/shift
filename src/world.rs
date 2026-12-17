@@ -1214,7 +1214,7 @@ impl WorldState {
         for e in self.entities() {
             let Entity::Exit { trigger, x, y, w, h, .. } = e else { continue };
             let fired = match trigger {
-                Trigger::Door => controller.up_pressed && rects_overlap(pr, self.entity_game_rect(e)),
+                Trigger::Door => controller.down_pressed && rects_overlap(pr, self.entity_game_rect(e)),
                 Trigger::Edge => {
                     let Some(edge) = exit_edge(rw, rh, e) else { continue };
                     let (gy0, gy1) = ((rh - y - h) as f32, (rh - y) as f32);
